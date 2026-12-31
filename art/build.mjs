@@ -28,6 +28,11 @@ const C = {
   greenDeep: '#0A5A2C',
   yellowDeep: '#B9780A',
   blueDeep: '#123A7D',
+  // The shine on a piece.
+  redLight: '#F0605A',
+  greenLight: '#3FBF72',
+  yellowLight: '#FFE48A',
+  blueLight: '#5B95EE',
 };
 const PLAYERS = ['red', 'green', 'yellow', 'blue'];
 
@@ -200,14 +205,23 @@ const SYMBOL = {
   blue: (ink) => [path('M5 -12.5A13 13 0 1 0 5 12.5A10.5 10.5 0 1 1 5 -12.5Z', { fill: ink, stroke: ink, width: 1.5, join: 'round' })],
 };
 
-/** A goti: a painted wooden disc seen from slightly above, so that a pile shows its layers. */
+/**
+ * A goti seen from straight above, so that it looks right from every side of the table. A pale rim and a thick dark
+ * edge set it off from any square, its own colour included. The shine is a band through the middle, which looks the
+ * same from opposite seats.
+ */
 function piece(p) {
+  const r = 18.4;
+  const band = (from, to) => {
+    const [x1, x2] = [from, to].map((y) => Math.sqrt(r * r - y * y));
+    return path(`M${n(-x1)} ${n(from)}H${n(x1)}A${r} ${r} 0 0 1 ${n(x2)} ${n(to)}H${n(-x2)}A${r} ${r} 0 0 1 ${n(-x1)} ${n(from)}Z`, { fill: C[`${p}Light`] });
+  };
   return [
-    circle(24, 27.3, 20.5, { fill: C.ink }),
-    circle(24, 27, 18.2, { fill: C[`${p}Deep`] }),
-    circle(24, 21, 20, { fill: C.ink }),
-    circle(24, 21, 18, { fill: C[p] }),
-    at(24, 21, SYMBOL[p](p === 'yellow' ? C.ink : C.cream)),
+    circle(24, 24, 24, { fill: C.cream }),
+    circle(24, 24, 22.6, { fill: C.ink }),
+    circle(24, 24, r, { fill: C[p] }),
+    at(24, 24, [band(-8.5, 8.5)], 1, -45),
+    at(24, 24, SYMBOL[p](p === 'yellow' ? C.ink : C.cream), 0.92),
   ];
 }
 
@@ -221,15 +235,17 @@ function die(value) {
     5: [[-1, -1], [1, -1], [0, 0], [1, 1], [-1, 1]],
     6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
   }[value];
+  // Seen from straight above like the pieces, with the same pale rim and thick dark edge.
+  const six = value === 6;
   const body = [
-    rect(6, 9, 84, 84, 20, { fill: C.ink }),
-    rect(6, 4, 84, 84, 20, { fill: C.ink }),
-    rect(10, 8, 76, 76, 16, { fill: value === 6 ? C.marigold : C.cream }),
-    rect(14.5, 12.5, 67, 67, 12, { stroke: value === 6 ? C.cream : C.sand, width: 2.5 }),
+    rect(2, 2, 92, 92, 22, { fill: C.cream }),
+    rect(4.5, 4.5, 87, 87, 20, { fill: C.ink }),
+    rect(11, 11, 74, 74, 14, { fill: six ? C.marigold : C.cream }),
+    rect(15, 15, 66, 66, 11, { stroke: six ? C.cream : C.sand, width: 2.5 }),
   ];
-  if (value === 'ready') return [...body, at(48, 46, flower(27, C.magenta, C.marigold, C.ink))];
-  if (value === 1) return [...body, circle(48, 46, 14, { fill: C.red, stroke: C.ink, width: 3 })];
-  return [...body, ...spots.map(([x, y]) => circle(48 + x * 19, 46 + y * 19, 8, { fill: C.ink }))];
+  if (value === 'ready') return [...body, at(48, 48, flower(27, C.magenta, C.marigold, C.ink))];
+  if (value === 1) return [...body, circle(48, 48, 14, { fill: C.red, stroke: C.ink, width: 3 })];
+  return [...body, ...spots.map(([x, y]) => circle(48 + x * 19, 48 + y * 19, 8, { fill: C.ink }))];
 }
 
 // ---------------------------------------------------------------- peacock, lettering, trim, icons
@@ -344,7 +360,7 @@ const iconArt = [
   ...ring(8, [path(petal.round(33), { fill: C.ink })]),
   ...ring(8, [path(petal.round(30), { fill: C.marigold })]),
   ...ring(8, [path(petal.round(19), { fill: C.magenta })]),
-  at(-14.4, -13.8, die(5), 0.3),
+  at(-14.4, -14.4, die(5), 0.3),
 ];
 
 const ASSETS = {

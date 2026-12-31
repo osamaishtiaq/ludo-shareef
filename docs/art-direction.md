@@ -14,6 +14,8 @@ the board and pieces are the loudest things on screen.
   neither uses a player's colour.
 - **Fit for children.** The game says "capture", never "kill". No weapons, blood or hurt faces in the art, so that the app stores can rate it for everyone.
 - **Dice show dots.** The flower face means "not rolled yet" and is never used for a number.
+- **Pieces and dice are flat, seen from straight above**, because the device lies on a table with people on every side. They
+  stand out by a pale rim, a thick dark edge and a band of shine, not by depth or shadow.
 - **The board looks right from every side.** It is turned to suit the players, so nothing on it has a top.
 - **Lettering** in the logo is drawn as strokes. UI text uses the system font, so nothing is downloaded.
   The Urdu name لُڈو شریف is live text.

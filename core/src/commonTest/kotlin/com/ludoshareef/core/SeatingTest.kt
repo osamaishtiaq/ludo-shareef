@@ -37,11 +37,13 @@ class SeatingTest {
         val state = GameState.new(listOf(Seat(RED, false), Seat(YELLOW, false)))
             .copy(positions = listOf(listOf(5, 5, -1, -1), listOf(31, -1, -1, -1)))
         val (first, second) = BoardGeometry.placements(state).take(2)
-        assertEquals(first.x, second.x)
-        assertTrue(second.y < first.y, "the second piece is not on top")
+        // Fanned towards the top right, where the count is shown.
+        assertTrue(second.x > first.x && second.y < first.y)
         assertEquals(listOf(1, 2), listOf(first.count, second.count))
         val visitor = BoardGeometry.placements(state)[4]
         assertTrue(visitor.x > first.x && visitor.scale < 1.0)
+        // The colours lie next to each other, not on top of each other.
+        assertTrue(visitor.x - second.x >= visitor.scale * 0.9)
     }
 
     @Test fun a_tap_picks_the_nearest_piece_within_reach() {

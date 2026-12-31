@@ -78,8 +78,8 @@ object BoardGeometry {
     }
 
     /**
-     * Every piece, lowest first. A colour's pieces on one square are piled up like real gotis; colours sharing a
-     * square stand side by side. Offsets are applied after turning the board, so piles always lean the same way.
+     * Every piece, lowest first. A colour's pieces on one square are fanned out like flat counters; colours
+     * sharing a square lie side by side. Offsets are applied after turning the board, so piles always fan the same way.
      */
     fun placements(state: GameState, turns: Int = 0): List<Placement> {
         val pieces = state.positions.flatMapIndexed { player, tokens ->
@@ -93,9 +93,9 @@ object BoardGeometry {
                 val (dx, dy) = spread(piles.size)[i]
                 val scale = restScale(pile.first().position) * shrink(piles.size)
                 pile.mapIndexed { level, piece ->
-                    val lift = (level - (pile.size - 1) / 2.0) * PILE_STEP * scale
+                    val shift = (level - (pile.size - 1) / 2.0) * PILE_STEP * scale
                     val count = if (level == pile.lastIndex) pile.size else 1
-                    Placement(piece.player, piece.token, piece.at.x + dx, piece.at.y + dy - lift, scale, count)
+                    Placement(piece.player, piece.token, piece.at.x + dx + shift, piece.at.y + dy - shift, scale, count)
                 }
             }
         }.sortedWith(compareBy({ it.player }, { it.token }))
@@ -110,18 +110,18 @@ object BoardGeometry {
     private data class Piece(val player: Int, val token: Int, val position: Int, val at: BoardPoint)
 
     private const val YARD_SPREAD = 0.95
-    private const val PILE_STEP = 0.22
+    private const val PILE_STEP = 0.13
     private const val REACH = 1.5
 
     private fun shrink(piles: Int): Double = when (piles) {
         1 -> 1.0
-        2 -> 0.72
-        else -> 0.58
+        2 -> 0.6
+        else -> 0.5
     }
 
     private fun spread(piles: Int): List<Pair<Double, Double>> = when (piles) {
         1 -> listOf(0.0 to 0.0)
-        2 -> listOf(-0.25 to 0.0, 0.25 to 0.0)
-        else -> listOf(-0.25 to -0.25, 0.25 to -0.25, 0.25 to 0.25, -0.25 to 0.25)
+        2 -> listOf(-0.32 to 0.0, 0.32 to 0.0)
+        else -> listOf(-0.28 to -0.28, 0.28 to -0.28, 0.28 to 0.28, -0.28 to 0.28)
     }
 }

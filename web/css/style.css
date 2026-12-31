@@ -134,7 +134,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .piece {
   position: absolute;
   z-index: 1;
-  width: 7.7%;
+  width: 7.05%; /* 1.1 squares */
   aspect-ratio: 1;
   padding: 0;
   border: 0;
@@ -143,12 +143,13 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 }
 .piece img { position: relative; display: block; width: 100%; }
 .piece.moving { transition: left .14s linear, top .14s linear, transform .14s; }
-.piece.lifted { z-index: 3; transform: translate(-50%, -62%) scale(calc(var(--scale, 1) * 1.2)); }
+.piece.lifted { z-index: 3; transform: translate(-50%, -50%) scale(calc(var(--scale, 1) * 1.2)); }
+.piece[data-count] { z-index: 2; }
 .piece.movable { z-index: 2; animation: ready .45s ease-in-out infinite alternate; }
 .piece.movable::before {
   content: "";
   position: absolute;
-  inset: -7%;
+  inset: -14%;
   border: 3px solid var(--ink);
   border-radius: 50%;
   background: var(--cream);

@@ -20,4 +20,8 @@ object Palette {
     val GreenDeep = Color(0xFF0A5A2C)
     val YellowDeep = Color(0xFFB9780A)
     val BlueDeep = Color(0xFF123A7D)
+    val RedLight = Color(0xFFF0605A)
+    val GreenLight = Color(0xFF3FBF72)
+    val YellowLight = Color(0xFFFFE48A)
+    val BlueLight = Color(0xFF5B95EE)
 }

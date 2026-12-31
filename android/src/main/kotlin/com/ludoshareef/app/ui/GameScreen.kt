@@ -101,8 +101,8 @@ private fun Modifier.place(area: Area) = offset(area.x.dp, area.y.dp).size(area.
 private const val FRAME = 0.3f
 private const val FULL = 15 + 2 * FRAME
 
-/** The drawn disc fills 85% of its picture, so this makes a piece about as wide as its square. */
-private const val PIECE = 1.2f
+/** Slightly wider than a square, so pieces stand out and are easy to tap. */
+private const val PIECE = 1.1f
 
 /** The barrier's picture reaches past the square it stands on. */
 private const val BARRIER = 1.3f
@@ -179,20 +179,19 @@ private fun Piece(piece: PieceUi, square: Dp, movable: Boolean, onPick: () -> Un
     val unit = with(LocalDensity.current) { square.toPx() }
     Box(
         Modifier
-            .zIndex(if (piece.lifted) 3f else if (movable) 2f else 1f)
+            .zIndex(if (piece.lifted) 3f else if (movable) 2f else if (piece.count > 1) 1.5f else 1f)
             .size(square * PIECE)
             .graphicsLayer {
                 translationX = (FRAME + place.x - PIECE / 2) * unit
-                translationY = (FRAME + place.y - PIECE / 2 - if (piece.lifted) 0.15f else 0f) * unit
+                translationY = (FRAME + place.y - PIECE / 2) * unit
                 val scale = rest * (1f + 0.1f * (pulse?.value ?: 0f))
                 scaleX = scale
                 scaleY = scale
             }
             .drawWithContent {
                 if (pulse != null) {
-                    val centre = center.copy(y = size.height * 0.5f)
-                    drawCircle(Palette.Ink, size.minDimension * 0.6f, centre)
-                    drawCircle(Palette.Cream, size.minDimension * 0.55f, centre)
+                    drawCircle(Palette.Ink, size.minDimension * 0.64f)
+                    drawCircle(Palette.Cream, size.minDimension * 0.59f)
                 }
                 drawContent()
             }
