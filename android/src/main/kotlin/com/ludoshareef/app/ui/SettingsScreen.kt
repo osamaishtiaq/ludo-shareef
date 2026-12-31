@@ -56,8 +56,8 @@ fun SettingsScreen(
         QuietButton("How to play with these rules", onHowToPlay, Modifier.fillMaxWidth().padding(top = 8.dp))
         Section("This device")
         Setting(
-            "Turn dice to face each player", facePlayers,
-            "With two or more people, your dice turn towards your side of the table.",
+            "Turn dice to face each player (2+ people)", facePlayers,
+            "Your dice turn towards your side of the table. Playing alone against the computer, everything stays upright.",
             "Everything stays upright, for passing the device around.",
             onChange = onFacePlayers,
         )

@@ -17,7 +17,9 @@ export function showRules(options) {
 export function buildSettings(ruleArea, deviceArea) {
   const off = new Set((store.read(RULES) ?? '').split(',').filter(Boolean));
   const options = ruleOptions();
-  // Sharing a touch screen on a table is common; sharing one mouse is not.
+  // People sit around a touch screen on a table, but not around a computer, so there the setting is not offered.
+  const canLieFlat = matchMedia('(any-pointer: coarse)').matches;
+  deviceArea.hidden = !canLieFlat;
   let facePlayers = (store.read(FACE) ?? String(matchMedia('(pointer: coarse)').matches)) === 'true';
 
   const rows = new Map(options.map((option) => [option.id, setting(option.title, !off.has(option.id), option.on, option.off, (on) => {
@@ -32,17 +34,17 @@ export function buildSettings(ruleArea, deviceArea) {
   ruleArea.append(...rows.values());
   greyOut();
   deviceArea.append(setting(
-    'Turn dice to face each player',
+    'Turn dice to face each player (2+ people)',
     facePlayers,
-    'With two or more people, your dice turn towards your side of the table.',
-    'Everything stays upright, for sharing a mouse or passing the device around.',
+    'Your dice turn towards your side of the table. Playing alone against the computer, everything stays upright.',
+    'Everything stays upright, for passing the device around.',
     (on) => { facePlayers = on; store.write(FACE, String(on)); },
   ));
 
   return {
     /** Ids of the rule options that are on, for the next game. */
     get rules() { return options.map((o) => o.id).filter((id) => !off.has(id)); },
-    get facePlayers() { return facePlayers; },
+    get facePlayers() { return canLieFlat && facePlayers; },
   };
 }
 

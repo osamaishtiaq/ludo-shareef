@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const SAVE = 'ludo-shareef.game';
 const SEATS = { 2: ['red', 'yellow'], 3: ['red', 'green', 'yellow'], 4: ['red', 'green', 'yellow', 'blue'] };
 
-const settings = buildSettings($('rule-settings'), $('device-settings'));
+const settings = buildSettings($('rule-settings'), $('device'));
 const setup = $('setup');
 const bots = { red: false, green: true, yellow: true, blue: true };
 
@@ -24,7 +24,6 @@ const view = new GameView({
       item.append(piece, name);
       return item;
     }));
-    $('result').returnValue = 'home';
     $('result').showModal();
   },
 });
@@ -78,12 +77,21 @@ function startNew() {
 
 setup.addEventListener('submit', (event) => { event.preventDefault(); startNew(); });
 $('count').addEventListener('change', showSeats);
-$('paused').addEventListener('close', () => {
-  const choice = $('paused').returnValue;
-  $('paused').returnValue = '';
+/**
+ * Runs `act` with the value of the button pressed in a dialog. Not done on the dialog's close event, which can
+ * arrive half a second late, when a new game may already have started.
+ */
+const onChoice = (dialog, act) => dialog.querySelector('form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  dialog.close();
+  act(event.submitter?.value);
+});
+onChoice($('paused'), (choice) => {
   if (choice === 'leave') goHome();
   if (choice === 'rules') showRules(view.engine.options());
 });
+onChoice($('result'), (choice) => (choice === 'again' ? startNew() : goHome()));
+$('result').addEventListener('cancel', goHome); // Escape
 const showSettings = (on) => {
   $('settings').hidden = !on;
   $('home').hidden = on;
@@ -98,7 +106,6 @@ $('resume').addEventListener('click', () => {
   const engine = restoreGame(store.read(SAVE) ?? '');
   engine ? play(engine) : goHome();
 });
-$('result').addEventListener('close', () => ($('result').returnValue === 'again' ? startNew() : goHome()));
 document.querySelectorAll('[data-open]').forEach((button) =>
   button.addEventListener('click', () => $(button.dataset.open).showModal()));
 
