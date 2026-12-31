@@ -74,6 +74,25 @@ export class Board {
     this.yard.dataset.corner = corner;
   }
 
+  /**
+   * A barrier or an arrow at each home column; nothing when no kill is needed.
+   * @param {{x: number, y: number, corner: number, open: boolean}[]} gates
+   */
+  showGates(gates) {
+    this.element.querySelectorAll('.barrier').forEach((barrier) => barrier.remove());
+    for (const { x, y, corner, open } of gates) {
+      const barrier = document.createElement('img');
+      barrier.className = 'barrier';
+      barrier.src = `assets/${open ? 'way_in' : 'barrier'}.svg`;
+      barrier.alt = '';
+      barrier.style.left = percent(x);
+      barrier.style.top = percent(y);
+      // Drawn for a piece moving right, which is how the player in corner 0 enters.
+      barrier.style.transform = `translate(-50%, -50%) rotate(${corner * 90}deg)`;
+      this.element.append(barrier);
+    }
+  }
+
   /** @param {import('./types.js').Placement[]} placements */
   settle(placements) {
     this.placed = placements;

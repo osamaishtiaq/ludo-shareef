@@ -19,7 +19,7 @@ class Texts(private val names: List<String>) {
     /** A word or two to flash on the board, or null when the picture says enough. */
     fun short(event: Event): String? = when (event) {
         is Event.TurnBurned -> "3 sixes: burned!"
-        is Event.Captured -> "Kill!"
+        is Event.Captured -> "Captured!"
         is Event.GateOpened -> "Gate open"
         is Event.SentBack -> "Stuck: one goes back"
         is Event.ReachedHome -> "Home!"

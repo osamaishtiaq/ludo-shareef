@@ -9,6 +9,10 @@ the board and pieces are the loudest things on screen.
   the places where pieces wait, stay plain.
 - **One plain symbol per colour**: red flower, green star, yellow triangle, blue crescent. Pieces are about 25 dp
   wide on a phone, so a piece gets one symbol, one colour and a dark outline, and nothing else.
+- **A kill shows in two places.** A black and yellow barrier closes the entrance to a home column; after a kill an
+  arrow takes its place. Beside each player, an empty medal turns gold. Both change shape as well as colour, and
+  neither uses a player's colour.
+- **Fit for children.** The game says "capture", never "kill". No weapons, blood or hurt faces in the art, so that the app stores can rate it for everyone.
 - **Dice show dots.** The flower face means "not rolled yet" and is never used for a number.
 - **The board looks right from every side.** It is turned to suit the players, so nothing on it has a top.
 - **Lettering** in the logo is drawn as strokes. UI text uses the system font, so nothing is downloaded.

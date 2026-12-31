@@ -75,6 +75,16 @@ const star8 = (r) =>
     }),
     {},
   ).d;
+const star5 = (r) =>
+  poly(
+    Array.from({ length: 10 }, (_, i) => {
+      const a = (Math.PI / 5) * i - Math.PI / 2;
+      const d = i % 2 ? r * 0.45 : r;
+      return [Math.cos(a) * d, Math.sin(a) * d];
+    }),
+    {},
+  ).d;
+
 /** A round medallion with a scalloped edge. */
 function scallop(r, bumps) {
   const points = Array.from({ length: bumps }, (_, i) => {
@@ -299,11 +309,36 @@ function trim() {
   ];
 }
 
-const gate = (open) => [
-  path(open ? 'M7 11V7.5A5 5 0 0 1 16.4 5.2' : 'M7 11V7.5A5 5 0 0 1 17 7.5V11', { stroke: open ? C.marigold : C.sand, width: 2.6, cap: 'round' }),
-  rect(4, 11, 16, 10.5, 3, { fill: open ? C.marigold : C.sand }),
-  circle(12, 16.2, 1.9, { fill: C.ink }),
+/**
+ * What stands on the first square of a home column, drawn for a piece moving right: a level-crossing barrier until
+ * its player has a kill, then an arrow. The picture is 1.3 squares wide, so the barrier reaches past the square.
+ */
+function barrier() {
+  // Black and yellow like a road barrier, so it belongs to no player. The pale edge keeps it clear of yellow squares.
+  const arm = [rect(-26, -11, 52, 22, 6, { fill: C.cream }), rect(-24, -9, 48, 18, 4, { fill: C.ink })];
+  for (const x of [-17, -3, 11]) {
+    arm.push(poly([[x, -6.5], [x + 8, -6.5], [x + 5, 6.5], [x - 3, 6.5]], { fill: C.marigold }));
+  }
+  return [at(26, 26, arm, 1, 90)];
+}
+const wayIn = [
+  path('M13 20.5H26V12L40 26L26 40V31.5H13Z', { fill: C.cream, stroke: C.ink, width: 3, join: 'round' }),
 ];
+
+/** An empty place for a medal, and the medal a player wins with their first kill. */
+const medal = (won) => won
+  ? [
+      path('M13 2H23L28 20H18Z', { fill: C.magenta, stroke: C.ink, width: 2, join: 'round' }),
+      path('M35 2H25L20 20H30Z', { fill: C.magenta, stroke: C.ink, width: 2, join: 'round' }),
+      circle(24, 30, 16, { fill: C.ink }),
+      circle(24, 30, 13.8, { fill: C.marigold }),
+      at(24, 30.5, [path(star5(10.5), { fill: C.cream, stroke: C.ink, width: 1.6, join: 'round' })]),
+    ]
+  : [
+      path('M15 3L21 16M33 3L27 16', { stroke: C.line, width: 3, cap: 'round' }),
+      circle(24, 30, 13.8, { stroke: C.line, width: 3 }),
+      at(24, 30.5, [path(star5(8.5), { stroke: C.line, width: 2.2, join: 'round' })]),
+    ];
 
 const iconArt = [
   ...ring(8, [path(petal.round(33), { fill: C.ink })]),
@@ -320,8 +355,10 @@ const ASSETS = {
   lettering: { box: [0, 0, 400, 186], art: lettering() },
   trim: { box: [0, 0, 60, 22], art: trim() },
   menu: { box: [0, 0, 24, 24], art: [path('M5 7H19M5 12H19M5 17H19', { stroke: C.cream, width: 2.6, cap: 'round' })] },
-  gate_locked: { box: [0, 0, 24, 24], art: gate(false) },
-  gate_open: { box: [0, 0, 24, 24], art: gate(true) },
+  barrier: { box: [0, 0, 52, 52], art: barrier() },
+  way_in: { box: [0, 0, 52, 52], art: wayIn },
+  medal_empty: { box: [0, 0, 48, 48], art: medal(false) },
+  medal_won: { box: [0, 0, 48, 48], art: medal(true) },
   icon: { box: [0, 0, 108, 108], art: [rect(0, 0, 108, 108, 24, { fill: C.night }), at(54, 54, iconArt, 1.35)], only: 'web' },
   ic_launcher_foreground: { box: [0, 0, 108, 108], art: [at(54, 54, iconArt)], only: 'android' },
 };

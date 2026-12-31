@@ -63,7 +63,7 @@ fun SettingsScreen(
         )
         if (vibration != null) Setting(
             "Vibration", vibration,
-            "The device buzzes for your rolls, kills and wins.",
+            "The device buzzes for your rolls, captures and wins.",
             "The game never vibrates.",
             onChange = onVibration,
         )

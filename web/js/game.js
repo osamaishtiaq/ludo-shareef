@@ -9,6 +9,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** `?speed=5` plays five times faster, for testing. */
 const speed = Math.max(0.1, Number(new URLSearchParams(location.search).get('speed')) || 1);
 const HOME = 57;
+const COLUMN_FIRST = 52;
 /** Loaded up front, so a die is never blank while its picture arrives. */
 const faces = ['ready', 1, 2, 3, 4, 5, 6].map((face) => image(`die_${face}`, ''));
 
@@ -148,7 +149,7 @@ export class GameView {
           const p = this.engine.point(e.player, e.token, -1);
           this.board.glide(e.player, e.token, true);
           this.board.place(e.player, e.token, p.x, p.y, p.scale);
-          await this.announce(this.names[e.by] === 'You' ? `You captured ${who}!` : `${this.names[e.by]} captured ${you ? 'your piece' : who}!`, 'Kill!');
+          await this.announce(this.names[e.by] === 'You' ? `You captured ${who}!` : `${this.names[e.by]} captured ${you ? 'your piece' : who}!`, 'Captured!');
           this.board.glide(e.player, e.token, false);
           break;
         }
@@ -246,14 +247,17 @@ export class GameView {
       const open = state.gatesOpen[i];
       const home = state.positions[i].filter((p) => p === HOME).length;
       const identity = this.stations[i].querySelector('.identity');
-      identity.setAttribute('aria-label', `${this.names[i]}, ${state.killToEnterHome ? (open ? 'gate open, ' : 'no kill yet, ') : ''}${home} of 4 home`);
-      const lock = image(open ? 'gate_open' : 'gate_locked', '');
-      lock.className = 'lock';
+      identity.setAttribute('aria-label', `${this.names[i]}, ${state.killToEnterHome ? (open ? 'gate open, ' : 'no capture yet, ') : ''}${home} of 4 home`);
+      const medal = image(open ? 'medal_won' : 'medal_empty', '');
+      medal.className = 'medal';
       const pips = document.createElement('span');
       pips.className = 'pips';
       for (let k = 0; k < 4; k++) pips.append(Object.assign(document.createElement('b'), { className: k < home ? 'in' : '' }));
-      identity.replaceChildren(image(`piece_${seat.color}`, ''), ...(state.killToEnterHome ? [lock] : []), pips);
+      identity.replaceChildren(image(`piece_${seat.color}`, ''), ...(state.killToEnterHome ? [medal] : []), pips);
     });
+    this.board.showGates(!state.killToEnterHome ? [] : state.seats.map((seat, i) => ({
+      ...this.engine.point(i, 0, COLUMN_FIRST), corner: seat.corner, open: state.gatesOpen[i],
+    })));
   }
 
   /** Dice for the current player only: the banked numbers, and the die while they are still rolling. */

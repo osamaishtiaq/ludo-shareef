@@ -14,8 +14,11 @@ data class Arrangement(val board: Area, val stations: List<Area>, val menu: Area
 /** How a station arranges its parts, in the direction its player reads it. */
 enum class StationShape { BLOCK, ROW, COLUMN }
 
-/** [perLine] is how many dice go side by side before the next line starts. */
-data class StationLayout(val shape: StationShape, val die: Double, val perLine: Int)
+/**
+ * [perLine] is how many dice go side by side before the next line starts. [identity] is how much to enlarge the
+ * player's piece, medal and score.
+ */
+data class StationLayout(val shape: StationShape, val die: Double, val perLine: Int, val identity: Double)
 
 /** One die to show from the bank. [count] is above 1 when it stands for several equal numbers. */
 data class BankDie(val value: Int, val count: Int)
@@ -32,8 +35,9 @@ fun bankDice(bank: List<Int>): List<BankDie> =
 object TableLayout {
     const val MENU = 44.0
 
-    /** Room for a player's piece and score inside a station. */
-    const val IDENTITY = 52.0
+    /** Room for a player's piece, medal and score inside a station. */
+    const val IDENTITY_WIDTH = 64.0
+    const val IDENTITY_HEIGHT = 52.0
     private const val EDGE = 4.0
     private const val STRIP = 72.0
     private const val USUAL_DICE = 3
@@ -105,17 +109,29 @@ object TableLayout {
      * bank, so it does not change while dice come and go.
      */
     fun station(width: Double, height: Double, dice: Int): StationLayout {
-        val shape = StationShape.entries.maxBy { fit(it, width, height, USUAL_DICE).first }
-        val (die, perLine) = fit(shape, width, height, maxOf(dice, 1))
-        return StationLayout(shape, die.coerceIn(24.0, BIGGEST_DIE), perLine)
+        val shape = StationShape.entries.maxBy { fit(it, width, height, USUAL_DICE, 1.0).first }
+        val identity = identityScale(shape, width - EDGE, height - EDGE)
+        val (die, perLine) = fit(shape, width, height, maxOf(dice, 1), identity)
+        return StationLayout(shape, die.coerceIn(24.0, BIGGEST_DIE), perLine, identity)
+    }
+
+    /** Uses the room the dice leave. Does not depend on how many dice there are, so nothing jumps during a turn. */
+    private fun identityScale(shape: StationShape, w: Double, h: Double): Double {
+        fun diceRoom(across: Double) = USUAL_DICE * (minOf(across, BIGGEST_DIE) + EDGE)
+        val scale = when (shape) {
+            StationShape.BLOCK -> minOf(w / IDENTITY_WIDTH, (h - BIGGEST_DIE - EDGE) / IDENTITY_HEIGHT)
+            StationShape.ROW -> minOf(h / IDENTITY_HEIGHT, (w - diceRoom(h)) / IDENTITY_WIDTH)
+            StationShape.COLUMN -> minOf(w / IDENTITY_WIDTH, (h - diceRoom(w)) / IDENTITY_HEIGHT)
+        }
+        return scale.coerceIn(1.0, 1.8)
     }
 
     /** The biggest die that fits, and how many go on a line. */
-    private fun fit(shape: StationShape, width: Double, height: Double, dice: Int): Pair<Double, Int> {
+    private fun fit(shape: StationShape, width: Double, height: Double, dice: Int, identity: Double): Pair<Double, Int> {
         val w = width - EDGE
         val h = height - EDGE
-        val roomWide = if (shape == StationShape.ROW) w - IDENTITY - EDGE else w
-        val roomHigh = if (shape == StationShape.ROW) h else h - IDENTITY - EDGE
+        val roomWide = if (shape == StationShape.ROW) w - IDENTITY_WIDTH * identity - EDGE else w
+        val roomHigh = if (shape == StationShape.ROW) h else h - IDENTITY_HEIGHT * identity - EDGE
         fun size(perLine: Int): Double {
             val lines = (dice + perLine - 1) / perLine
             return minOf((roomWide - EDGE * (perLine - 1)) / perLine, (roomHigh - EDGE * (lines - 1)) / lines)

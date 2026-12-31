@@ -2,7 +2,7 @@
 
 Ludo with Pakistani house rules, for Android and the browser. No server, no accounts, no network.
 
-- **No kill, no home**: capture a piece before any of yours can enter the home column.
+- **No capture, no home**: capture a piece before any of yours can enter the home column.
 - **Roll first, then move**: bank every number from your sixes, then spend them in any order.
 - **A jori is safe**, and **three sixes burn** the turn.
 

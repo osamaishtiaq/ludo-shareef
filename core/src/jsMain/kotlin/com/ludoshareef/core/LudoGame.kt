@@ -134,6 +134,7 @@ fun stationLayout(width: Double, height: Double, dice: Int): dynamic {
     out.shape = layout.shape.name.lowercase()
     out.die = layout.die
     out.perLine = layout.perLine
+    out.identity = layout.identity
     return out
 }
 

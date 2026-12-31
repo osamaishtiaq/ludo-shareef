@@ -9,27 +9,27 @@ enum class RuleOption(
     private val write: (Rules, Boolean) -> Rules,
 ) {
     KILL_TO_ENTER(
-        "Kill needed to go home",
-        "You must kill at least one piece before any of yours can enter the home column.",
+        "Capture needed to go home",
+        "You must capture at least one piece before any of yours can enter the home column.",
         "Your pieces can enter the home column as soon as they get there.",
         { it.killToEnterHome }, { rules, value -> rules.copy(killToEnterHome = value) },
     ),
     LAP(
-        "Another lap without a kill",
-        "A piece that reaches its home column before you have a kill goes round the board again.",
-        "It waits on the last square before the column until you make a kill. Numbers that would take it further can't be used on it.",
+        "Another lap without a capture",
+        "A piece that reaches its home column before you have made a capture goes round the board again.",
+        "It waits on the last square before the column until you make a capture. Numbers that would take it further can't be used on it.",
         { it.lapWithoutKill }, { rules, value -> rules.copy(lapWithoutKill = value) },
     ),
     SAFE_STACKS(
         "Stacked pieces are safe",
-        "Two or more pieces on one square are all safe, whatever their colours. Anyone can land there, but nobody is killed.",
-        "Stacking gives no protection. Landing on a square kills every opponent's piece there.",
+        "Two or more pieces on one square are all safe, whatever their colours. Anyone can land there, but nobody is captured.",
+        "Stacking gives no protection. Landing on a square captures every opponent's piece there.",
         { it.stacksAreSafe }, { rules, value -> rules.copy(stacksAreSafe = value) },
     ),
     KILL_BONUS(
-        "Bonus roll for a kill",
-        "A kill gives you another roll, right away.",
-        "A kill sends the piece back, and nothing more.",
+        "Bonus roll for a capture",
+        "A capture gives you another roll, right away.",
+        "A capture sends the piece back, and nothing more.",
         { it.bonusRollOnCapture }, { rules, value -> rules.copy(bonusRollOnCapture = value) },
     ),
     HOME_BONUS(
@@ -58,11 +58,12 @@ object RuleBook {
         ),
         RuleText("Three sixes burn", "Three sixes in a row and you lose every number you have not used."),
         if (!rules.killToEnterHome) RuleText(
-            "No kill needed", "Your pieces can enter the home column as soon as they get there.",
+            "No capture needed", "Your pieces can enter the home column as soon as they get there.",
         )
         else RuleText(
-            "No kill, no home",
-            "Kill at least one piece before any of yours can enter the home column. " +
+            "No capture, no home",
+            "Capture at least one piece before any of yours can enter the home column. That wins you a medal and " +
+                "opens the barrier. " +
                 if (rules.lapWithoutKill) "Until then your pieces keep going round."
                 else "Until then your pieces wait on the last square before it. " +
                     "If nobody can move any more, each stuck player sends one piece back to the yard on their turn.",
@@ -70,17 +71,17 @@ object RuleBook {
         if (rules.stacksAreSafe) RuleText(
             "Stacked pieces are safe",
             "Two or more pieces on one square are all safe, even in different colours. Anyone can land there and join " +
-                "them. Once only one piece is left, it can be killed again.",
+                "them. Once only one piece is left, it can be captured again.",
         )
-        else RuleText("Stacks are not safe", "Landing on a square kills every opponent's piece there, stacked or not."),
-        RuleText("Stars are safe", "Nobody is killed on a star or a start square."),
+        else RuleText("Stacks are not safe", "Landing on a square captures every opponent's piece there, stacked or not."),
+        RuleText("Stars are safe", "Nobody is captured on a star or a start square."),
         RuleText("Bonus rolls", bonus(rules)),
         RuleText("Getting home", "A piece needs the exact number to reach home. First to bring all four home wins."),
     )
 
     private fun bonus(rules: Rules): String {
         val reasons = listOfNotNull(
-            "kill a piece".takeIf { rules.bonusRollOnCapture },
+            "capture a piece".takeIf { rules.bonusRollOnCapture },
             "bring a piece home".takeIf { rules.bonusRollOnHome },
         )
         if (reasons.isEmpty()) return "Only a six gives another roll."

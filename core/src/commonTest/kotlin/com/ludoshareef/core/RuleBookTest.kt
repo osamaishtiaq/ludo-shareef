@@ -21,12 +21,20 @@ class RuleBookTest {
         assertEquals(listOf(RuleOption.LAP), RuleOption.entries.filter { it.needs != null })
     }
 
+    @Test fun wording_suits_children() {
+        val texts = RuleOption.entries.flatMap { listOf(it.title, it.on, it.off) } + (0 until 32).flatMap { mix ->
+            RuleBook.describe(RuleOption.entries.foldIndexed(Rules()) { i, r, o -> o.set(r, mix shr i and 1 == 0) })
+                .flatMap { listOf(it.title, it.body) }
+        }
+        assertTrue(texts.none { "kill" in it.lowercase() }, "say capture, not kill")
+    }
+
     @Test fun how_to_play_says_what_is_in_use() {
         fun body(rules: Rules) = RuleBook.describe(rules).joinToString(" ") { "${it.title}. ${it.body}" }
         assertTrue("keep going round" in body(Rules()))
         assertTrue("wait on the last square" in body(Rules(lapWithoutKill = false)))
         assertTrue("Stacks are not safe" in body(Rules(stacksAreSafe = false)))
         assertTrue("Only a six gives another roll" in body(Rules(bonusRollOnCapture = false, bonusRollOnHome = false)))
-        assertFalse("kill a piece or" in body(Rules(bonusRollOnCapture = false)))
+        assertFalse("capture a piece or" in body(Rules(bonusRollOnCapture = false)))
     }
 }

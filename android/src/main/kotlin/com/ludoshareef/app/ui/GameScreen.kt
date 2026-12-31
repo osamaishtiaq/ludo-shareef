@@ -104,6 +104,9 @@ private const val FULL = 15 + 2 * FRAME
 /** The drawn disc fills 85% of its picture, so this makes a piece about as wide as its square. */
 private const val PIECE = 1.2f
 
+/** The barrier's picture reaches past the square it stands on. */
+private const val BARRIER = 1.3f
+
 @Composable
 private fun Board(ui: GameUi, size: Dp, activeCorner: Int?, onPick: (Int) -> Unit) {
     val square = size / FULL
@@ -132,6 +135,18 @@ private fun Board(ui: GameUi, size: Dp, activeCorner: Int?, onPick: (Int) -> Uni
                     .border(square * 0.12f, Palette.Ink)
                     .padding(square * 0.12f)
                     .border(square * 0.2f, Palette.Cream),
+            )
+        }
+        if (ui.rules.killToEnterHome) for (player in ui.players) {
+            // Drawn for a piece moving right, which is how the player in corner 0 enters.
+            val at = BoardGeometry.point(player.color, 0, Track.COLUMN_FIRST, ui.turns)
+            val across = square * BARRIER
+            Image(
+                painterResource(if (player.gateOpen) R.drawable.way_in else R.drawable.barrier), null,
+                Modifier
+                    .offset(square * (FRAME + at.x.toFloat()) - across / 2, square * (FRAME + at.y.toFloat()) - across / 2)
+                    .size(across)
+                    .rotate(90f * player.corner),
             )
         }
         for (spot in ui.landings.values.distinct()) {
@@ -241,7 +256,7 @@ private fun Station(ui: GameUi, player: PlayerUi, area: Area, angle: Int, action
             val gap = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
             val stack = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
             val content: @Composable () -> Unit = {
-                Identity(player, ui.rules.killToEnterHome)
+                Identity(player, ui.rules.killToEnterHome, layout.identity.dp)
                 if (player.active) FlowRow(
                     horizontalArrangement = gap, verticalArrangement = stack, maxItemsInEachRow = layout.perLine,
                 ) { Dice(ui, layout.die.dp, actions) }
@@ -255,31 +270,33 @@ private fun Station(ui: GameUi, player: PlayerUi, area: Area, angle: Int, action
     }
 }
 
-/** The player's piece, a lock until their first kill if one is needed, and a dot for each piece at home. */
+/**
+ * The player's piece, their medal if a kill is needed (empty until they have one), and a dot for each piece at home.
+ * [unit] is 1 dp, or more where there is room.
+ */
 @Composable
-private fun Identity(player: PlayerUi, killToEnterHome: Boolean) = Column(
+private fun Identity(player: PlayerUi, killToEnterHome: Boolean, unit: Dp) = Column(
     Modifier
-        .size(TableLayout.IDENTITY.dp)
+        .size(unit * TableLayout.IDENTITY_WIDTH.toFloat(), unit * TableLayout.IDENTITY_HEIGHT.toFloat())
         .clearAndSetSemantics {
-            val gate = if (!killToEnterHome) "" else if (player.gateOpen) "gate open, " else "no kill yet, "
+            val gate = if (!killToEnterHome) "" else if (player.gateOpen) "gate open, " else "no capture yet, "
             contentDescription = "${player.name}, $gate${player.home} of 4 home"
             selected = player.active
         },
     Arrangement.SpaceBetween,
     Alignment.CenterHorizontally,
 ) {
-    Box(Modifier.size(40.dp)) {
-        Image(painterResource(player.color.piece), null, Modifier.fillMaxSize())
-        if (killToEnterHome) Image(
-            painterResource(if (player.gateOpen) R.drawable.gate_open else R.drawable.gate_locked), null,
-            Modifier.align(Alignment.BottomEnd).offset(8.dp, 3.dp).size(21.dp).background(Palette.Ink, CircleShape).padding(3.dp),
-        )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Image(painterResource(player.color.piece), null, Modifier.size(unit * (if (killToEnterHome) 32 else 40), unit * 40))
+        if (killToEnterHome) {
+            Image(painterResource(if (player.gateOpen) R.drawable.medal_won else R.drawable.medal_empty), null, Modifier.size(unit * 32, unit * 40))
+        }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(unit * 3)) {
         repeat(4) {
             val filled = it < player.home
             Spacer(
-                Modifier.size(8.dp)
+                Modifier.size(unit * 8)
                     .background(if (filled) Palette.Marigold else Color.Transparent, CircleShape)
                     .border(1.5.dp, if (filled) Palette.Marigold else Palette.Sand, CircleShape),
             )

@@ -63,12 +63,21 @@ class TableLayoutTest {
             for ((sw, sh) in listOf(s.width to s.height, s.height to s.width)) {
                 val layout = TableLayout.station(sw, sh, dice)
                 val lines = (dice + layout.perLine - 1) / layout.perLine
-                val wide = layout.perLine * (layout.die + 4) + if (layout.shape == StationShape.ROW) TableLayout.IDENTITY else 0.0
-                val high = lines * (layout.die + 4) + if (layout.shape == StationShape.ROW) 0.0 else TableLayout.IDENTITY
-                assertTrue(wide <= sw + 4 && high <= sh + 4, "$dice dice overflow $sw x $sh: $layout")
+                val wide = layout.perLine * (layout.die + 4) + if (layout.shape == StationShape.ROW) TableLayout.IDENTITY_WIDTH * layout.identity else 0.0
+                val high = lines * (layout.die + 4) + if (layout.shape == StationShape.ROW) 0.0 else TableLayout.IDENTITY_HEIGHT * layout.identity
+                assertTrue(TableLayout.IDENTITY_WIDTH * layout.identity <= sw && wide <= sw + 4 && high <= sh + 4, "$dice dice overflow $sw x $sh: $layout")
                 assertTrue(layout.die >= 30, "$dice dice in $sw x $sh are only ${layout.die}")
             }
         }
+    }
+
+    @Test fun the_player_and_medal_grow_where_there_is_room() {
+        val phone = TableLayout.arrange(412.0, 915.0).stations[2]
+        assertTrue(TableLayout.station(phone.width, phone.height, 1).identity >= 1.5)
+        val tablet = TableLayout.arrange(1280.0, 800.0).stations[2]
+        assertEquals(1.8, TableLayout.station(tablet.width, tablet.height, 1).identity)
+        // The same all through a turn.
+        assertEquals(1, (1..7).map { TableLayout.station(phone.width, phone.height, it).identity }.toSet().size)
     }
 
     @Test fun a_fold_keeps_the_board_on_one_side() {
