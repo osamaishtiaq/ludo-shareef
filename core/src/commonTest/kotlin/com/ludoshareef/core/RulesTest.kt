@@ -117,6 +117,55 @@ class RulesTest {
         assertEquals(listOf(0, 1), Track.path(51, 2, gateOpen = true))
     }
 
+    @Test fun R_MOVE_3_off_pieces_go_home_without_a_kill() {
+        val free = Rules(killToEnterHome = false, lapWithoutKill = false)
+        val s = game(red = listOf(48, 50, 50, 50), yellow = listOf(yellowAt(5), 50, 50, 50), rules = free)
+        val rolled = Engine.roll(s, 4).state
+        assertEquals(53, Engine.destination(rolled, Move(0, 4)))
+        assertEquals(Track.COLUMN_FIRST + 3, Engine.destination(rolled, Move(1, 4)))
+        // A kill still counts and earns its bonus, but there is no gate to open.
+        val kill = Engine.move(s.copy(positions = listOf(listOf(2, 50, 50, 50), s.positions[1]), bank = listOf(3), phase = Phase.MOVE), Move(0, 3))
+        assertTrue(kill.events.none { it is Event.GateOpened })
+        assertTrue(Event.BonusRoll(0) in kill.events)
+    }
+
+    @Test fun R_MOVE_4_off_a_piece_waits_at_the_gate_until_a_kill() {
+        val wait = Rules(lapWithoutKill = false)
+        val s = game(red = listOf(47, 50, -1, -1), yellow = listOf(yellowAt(5), 0, -1, -1), rules = wait)
+        assertEquals(listOf(Move(0, 3)), Engine.legalMoves(Engine.roll(s, 3).state)) // exactly to the gate
+        assertEquals(1, Engine.roll(s, 4).state.current) // too far for one, blocked for the other
+        assertEquals(53, Engine.destination(Engine.roll(s.copy(captures = listOf(1, 0)), 2).state, Move(1, 2)))
+    }
+
+    @Test fun R_MOVE_5_when_everyone_is_stuck_each_player_sends_one_back() {
+        val wait = Rules(lapWithoutKill = false)
+        val s = game(red = listOf(50, 50, 50, 48), yellow = List(4) { 50 }, bank = listOf(2), rules = wait)
+        val step = Engine.move(s, Move(3, 2))
+        assertTrue(Event.SentBack(1, 3) in step.events)
+        assertEquals(listOf(50, 50, 50, -1), step.state.positions[1])
+        assertEquals(Phase.ROLL, step.state.phase)
+        assertFalse(step.state.gateOpen(0) || step.state.gateOpen(1))
+        // Yellow misses the six. Red is still stuck, so red gives one up as well, although yellow could move now.
+        val next = Engine.roll(step.state, 4)
+        assertTrue(Event.SentBack(0, 3) in next.events)
+        // Nobody gives up a second piece.
+        assertTrue(Engine.roll(next.state, 4).events.none { it is Event.SentBack })
+    }
+
+    @Test fun R_MOVE_5_one_stuck_player_just_waits_while_others_can_move() {
+        val s = game(red = listOf(50, 50, 50, 48), yellow = listOf(50, 50, 50, 10), bank = listOf(2), rules = Rules(lapWithoutKill = false))
+        val yellow = Engine.move(s, Move(3, 2)).state
+        val red = Engine.move(Engine.roll(yellow, 1).state, Move(3, 1))
+        assertEquals(0, red.state.current)
+        assertTrue(red.events.none { it is Event.SentBack })
+    }
+
+    @Test fun R_MOVE_5_ends_with_a_capture() {
+        val s = game(red = listOf(2, 50, 50, 50), yellow = listOf(yellowAt(5), 50, 50, 50), bank = listOf(3), rules = Rules(lapWithoutKill = false))
+            .copy(isStalemate = true)
+        assertFalse(Engine.move(s, Move(0, 3)).state.isStalemate)
+    }
+
     @Test fun R_KILL_1_and_5_capture_sends_home_and_opens_the_gate() {
         val s = game(red = listOf(2, 48, -1, -1), yellow = listOf(yellowAt(5), 0, -1, -1), bank = listOf(3, 4))
         val step = Engine.move(s, Move(0, 3))
@@ -126,21 +175,6 @@ class RulesTest {
         assertFalse(step.state.gateOpen(1))
         // The other piece benefits at once: 48 + 4 now turns into the column.
         assertEquals(53, Engine.destination(step.state, Move(1, 4)))
-    }
-
-    @Test fun R_KILL_1_every_lone_colour_on_the_square_is_captured() {
-        // Green starts 13 squares after red, yellow 26. Red lands on square 5, where each has one piece.
-        val s = GameState.new(listOf(RED, GREEN, YELLOW).map { Seat(it, false) }).copy(
-            positions = listOf(listOf(2, -1, -1, -1), listOf(44, -1, -1, -1), listOf(yellowAt(5), -1, -1, -1)),
-            bank = listOf(3), phase = Phase.MOVE,
-        )
-        val step = Engine.move(s, Move(0, 3))
-        assertEquals(listOf(yard, yard), step.state.positions.drop(1))
-        assertEquals(2, step.state.captures[0])
-        // Two bonus rolls (R-BONUS-1): one is being taken now, one is still owed.
-        assertEquals(Phase.ROLL, step.state.phase)
-        assertEquals(0, step.state.current)
-        assertEquals(1, step.state.bonusRolls)
     }
 
     @Test fun R_KILL_2_landing_on_a_jori_shares_the_square_without_a_kill() {
@@ -153,29 +187,32 @@ class RulesTest {
         assertEquals(1, step.state.current) // no kill, so no bonus roll
     }
 
-    @Test fun R_KILL_6_a_broken_jori_is_captured_only_by_the_next_piece_to_land() {
-        // Red already shares square 5 with a yellow jori. Yellow moves one of the two away.
+    @Test fun R_KILL_2_and_6_mixed_colours_protect_each_other_until_one_is_left() {
+        // Red shares square 5 with a yellow jori, then yellow moves one of the two away.
         val shared = game(red = listOf(5, 2, -1, -1), yellow = listOf(yellowAt(5), yellowAt(5), -1, -1))
             .copy(current = 1, bank = listOf(1), phase = Phase.MOVE)
-        val broken = Engine.move(shared, Move(1, 1))
-        assertTrue(broken.events.none { it is Event.Captured })
-        assertEquals(yellowAt(5), broken.state.positions[1][0])
-        assertEquals(5, broken.state.positions[0][0])
-        // Red's second piece lands there and captures the one left behind.
-        val kill = Engine.move(Engine.roll(broken.state, 3).state, Move(1, 3))
+        val broken = Engine.move(shared, Move(1, 1)).state
+        // One red and one yellow are left. A second red piece joins them and kills nobody.
+        val joined = Engine.move(Engine.roll(broken, 3).state, Move(1, 3))
+        assertTrue(joined.events.none { it is Event.Captured })
+        assertEquals(yellowAt(5), joined.state.positions[1][0])
+        // With the red pieces gone, the yellow piece is alone and can be captured.
+        val alone = broken.copy(positions = listOf(listOf(-1, 2, -1, -1), broken.positions[1]))
+        val kill = Engine.move(Engine.roll(alone, 3).state, Move(1, 3))
         assertEquals(Track.YARD, kill.state.positions[1][0])
-        assertEquals(yellowAt(6), kill.state.positions[1][1])
-        assertEquals(listOf(5, 5, -1, -1), kill.state.positions[0])
-        assertTrue(kill.state.gateOpen(0))
     }
 
-    @Test fun R_KILL_7_a_jori_does_not_protect_a_visitor() {
-        // A third yellow piece lands on its own jori's square, where red has one piece.
-        val s = game(red = listOf(5, -1, -1, -1), yellow = listOf(yellowAt(5), yellowAt(5), yellowAt(3), -1))
-            .copy(current = 1, bank = listOf(2), phase = Phase.MOVE)
-        val step = Engine.move(s, Move(2, 2))
-        assertEquals(yard, step.state.positions[0])
-        assertTrue(step.state.gateOpen(1))
+    @Test fun R_KILL_2_a_third_player_joins_a_mixed_stack() {
+        // Red and yellow have one piece each on square 5. Green (13 further on) lands there.
+        val s = GameState.new(listOf(RED, GREEN, YELLOW).map { Seat(it, false) }).copy(
+            positions = listOf(listOf(5, -1, -1, -1), listOf(42, -1, -1, -1), listOf(yellowAt(5), -1, -1, -1)),
+            current = 1, bank = listOf(2), phase = Phase.MOVE,
+        )
+        val step = Engine.move(s, Move(0, 2))
+        assertEquals(s.positions[0], step.state.positions[0])
+        assertEquals(s.positions[2], step.state.positions[2])
+        assertEquals(44, step.state.positions[1][0])
+        assertFalse(step.state.gateOpen(1))
     }
 
     @Test fun R_KILL_2_a_player_can_stack_their_own_pieces() {
@@ -199,19 +236,48 @@ class RulesTest {
         assertTrue(out.events.none { it is Event.Captured })
     }
 
-    @Test fun R_BONUS_1_capture_earns_a_roll_after_the_bank_is_spent() {
-        val s = game(red = listOf(2, -1, -1, -1), yellow = listOf(yellowAt(5), -1, -1, -1), bank = listOf(3, 1))
-        val first = Engine.move(s, Move(0, 3)).state
-        assertEquals(Phase.MOVE, first.phase)
-        val second = Engine.move(first, Move(0, 1))
-        assertTrue(Event.BonusRoll(0) in second.events)
-        assertEquals(0, second.state.current)
-        assertEquals(Phase.ROLL, second.state.phase)
-        assertEquals(0, second.state.sixesInARow)
-        assertEquals(0, second.state.bonusRolls)
+    @Test fun R_KILL_8_with_safe_stacks_off_the_whole_stack_is_captured() {
+        val s = game(
+            red = listOf(2, -1, -1, -1), yellow = listOf(yellowAt(5), yellowAt(5), yellowAt(8), yellowAt(8)),
+            bank = listOf(3), rules = Rules(stacksAreSafe = false),
+        )
+        val step = Engine.move(s, Move(0, 3))
+        assertEquals(listOf(-1, -1, yellowAt(8), yellowAt(8)), step.state.positions[1])
+        // One kill, one bonus roll: it is being taken now and no other is owed.
+        assertEquals(1, step.events.count { it is Event.BonusRoll })
+        assertEquals(0, step.state.bonusRolls)
+        // Safe squares still protect a stack.
+        val star = Engine.move(s.copy(positions = listOf(listOf(5, -1, -1, -1), s.positions[1])), Move(0, 3))
+        assertTrue(star.events.none { it is Event.Captured })
+    }
 
-        val off = Engine.move(s.copy(rules = Rules(bonusRollOnCapture = false), bank = listOf(3)), Move(0, 3))
-        assertEquals(1, off.state.current)
+    @Test fun R_BONUS_1_capture_earns_a_roll_at_once_and_keeps_the_bank() {
+        val s = game(red = listOf(2, -1, -1, -1), yellow = listOf(yellowAt(5), -1, -1, -1), bank = listOf(3, 1))
+            .copy(sixesInARow = 2)
+        val kill = Engine.move(s, Move(0, 3))
+        assertTrue(Event.BonusRoll(0) in kill.events)
+        assertEquals(Phase.ROLL, kill.state.phase)
+        assertEquals(0, kill.state.current)
+        assertEquals(listOf(1), kill.state.bank)
+        assertEquals(0, kill.state.sixesInARow)
+        // A six in the bonus rolls again as usual; everything ends up in one bank.
+        val rolled = kill.state.rollAll(6, 4).state
+        assertEquals(Phase.MOVE, rolled.phase)
+        assertEquals(listOf(1, 6, 4), rolled.bank)
+        // Three sixes burn all of it.
+        assertEquals(1, kill.state.rollAll(6, 6, 6).state.current)
+
+        val off = Engine.move(s.copy(rules = Rules(bonusRollOnCapture = false)), Move(0, 3)).state
+        assertEquals(Phase.MOVE, off.phase)
+        assertEquals(listOf(1), off.bank)
+    }
+
+    @Test fun R_BONUS_1_a_second_bonus_follows_the_first_before_moving() {
+        val owed = game(red = listOf(2, -1, -1, -1)).copy(bonusRolls = 1)
+        val first = Engine.roll(owed, 3)
+        assertTrue(Event.BonusRoll(0) in first.events)
+        assertEquals(Phase.ROLL, first.state.phase)
+        assertEquals(listOf(3, 2), Engine.roll(first.state, 2).state.bank)
     }
 
     @Test fun R_BONUS_2_reaching_home_earns_a_roll() {

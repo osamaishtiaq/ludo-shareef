@@ -46,6 +46,8 @@ data class GameUi(
     val pieces: List<PieceUi>,
     /** Quarter turns applied to the board. */
     val turns: Int,
+    /** What this game is played by, which may differ from the settings. */
+    val rules: Rules,
     /** For screen readers. */
     val status: String = "",
     /** A word or two shown over the board for a moment. */
@@ -86,6 +88,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val _facePlayers = MutableStateFlow(settings.facePlayers)
     val facePlayers: StateFlow<Boolean> = _facePlayers.asStateFlow()
 
+    private val _rules = MutableStateFlow(settings.rules)
+
+    /** Rules for the next game. */
+    val rules: StateFlow<Rules> = _rules.asStateFlow()
+
     private val _haptics = MutableSharedFlow<Haptic>(extraBufferCapacity = 4)
 
     /** Vibrations to play now. Nothing is kept for later, so none are felt after coming back to the app. */
@@ -99,13 +106,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var roll: CompletableDeferred<Unit>? = null
     private var pick: CompletableDeferred<Move>? = null
 
-    fun start(seats: List<Seat>, rules: Rules) = open(GameSession(GameState.new(seats, rules)))
+    fun start(seats: List<Seat>) = open(GameSession(GameState.new(seats, _rules.value)))
 
     fun resume() {
         savedSession()?.let(::open) ?: leave()
     }
 
-    fun playAgain() = session.state.let { start(it.seats, it.rules) }
+    fun playAgain() = start(session.state.seats)
 
     fun leave() {
         loop?.cancel()
@@ -117,6 +124,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         settings.vibration = on
         _vibration.value = on
         if (on) _haptics.tryEmit(Haptic.SIX) // so the player feels what they turned on
+    }
+
+    fun setRules(rules: Rules) {
+        settings.rules = rules
+        _rules.value = rules
     }
 
     fun setFacePlayers(on: Boolean) {
@@ -147,7 +159,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         names = seats.map { if (people == 1 && !it.isBot) Texts.YOU else Texts.color(it.color) }
         texts = Texts(names)
         turns = Seating.turns(seats)
-        _ui.value = GameUi(players = players(), pieces = pieces(), turns = turns)
+        _ui.value = GameUi(players = players(), pieces = pieces(), turns = turns, rules = session.state.rules)
         loop = viewModelScope.launch { run() }
     }
 
@@ -185,7 +197,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun askForRoll() {
         val state = session.state
-        val status = if (state.bank.isEmpty()) texts.roll(state.current) else Texts.ROLL_AGAIN
+        val status = if (state.sixesInARow == 0) texts.roll(state.current) else Texts.ROLL_AGAIN
         val answer = CompletableDeferred<Unit>().also { roll = it }
         edit { copy(status = status, canRoll = true) }
         answer.await()
@@ -229,6 +241,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             }
             is Event.Moved -> walk(event)
             is Event.Captured -> put(event.player, event.token, Track.YARD, lifted = false)
+            is Event.SentBack -> put(event.player, event.token, Track.YARD, lifted = false)
             is Event.GateOpened -> edit { copy(players = players()) }
             else -> Unit
         }

@@ -7,6 +7,7 @@ art/build.mjs ──► android/src/main/res/drawable, Palette.kt
 core (Kotlin Multiplatform)
   Engine        pure functions: (state, dice value | move) → new state + events
   GameSession   holds the state, supplies dice, saves and restores
+  RuleBook      wording of the options and "How to play", from the rules in use
   Bot           picks a move from the legal ones
   BoardGeometry squares → board coordinates, including piles and shared squares
   TableLayout, Seating   where the board and players go on any screen

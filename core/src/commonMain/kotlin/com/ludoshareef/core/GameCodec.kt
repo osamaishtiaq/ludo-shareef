@@ -2,11 +2,15 @@ package com.ludoshareef.core
 
 /** Saves a game as one line of text. */
 object GameCodec {
-    private const val VERSION = "1"
+    private const val VERSION = "2"
+
+    /** Saves from before there were options for laps and stacks, or stalemates. */
+    private const val OLD_VERSION = "1"
 
     fun encode(state: GameState): String = listOf(
         VERSION,
-        flag(state.rules.bonusRollOnCapture) + flag(state.rules.bonusRollOnHome),
+        with(state.rules) { listOf(bonusRollOnCapture, bonusRollOnHome, lapWithoutKill, stacksAreSafe, killToEnterHome) }
+            .joinToString("") { flag(it) },
         state.seats.joinToString(",") { "${it.color.ordinal}${flag(it.isBot)}" },
         state.positions.joinToString("/") { numbers(it) },
         numbers(state.captures),
@@ -16,6 +20,7 @@ object GameCodec {
         state.sixesInARow.toString(),
         state.bonusRolls.toString(),
         numbers(state.ranking),
+        flag(state.isStalemate),
     ).joinToString("|")
 
     /** Null when [text] is not a save this version can read. */
@@ -27,10 +32,17 @@ object GameCodec {
 
     private fun parse(text: String): GameState? {
         val f = text.split("|")
-        if (f.size != 11 || f[0] != VERSION) return null
+        val isOld = f[0] == OLD_VERSION && f.size == 11
+        if (!isOld && (f[0] != VERSION || f.size != 12)) return null
         val seats = f[2].split(",").map { Seat(PlayerColor.entries[it[0].digitToInt()], it[1] == '1') }
         val state = GameState(
-            rules = Rules(f[1][0] == '1', f[1][1] == '1'),
+            rules = Rules(
+                bonusRollOnCapture = f[1][0] == '1',
+                bonusRollOnHome = f[1][1] == '1',
+                lapWithoutKill = isOld || f[1][2] == '1',
+                stacksAreSafe = isOld || f[1][3] == '1',
+                killToEnterHome = f[1].getOrNull(4) != '0', // missing from saves made before this option
+            ),
             seats = seats,
             positions = f[3].split("/").map(::list),
             captures = list(f[4]),
@@ -40,6 +52,7 @@ object GameCodec {
             sixesInARow = f[8].toInt(),
             bonusRolls = f[9].toInt(),
             ranking = list(f[10]),
+            isStalemate = !isOld && f[11] == "1",
         )
         return state.takeIf(::isConsistent)
     }

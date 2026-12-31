@@ -27,8 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.ludoshareef.app.R
-import com.ludoshareef.app.Texts
 import com.ludoshareef.core.PlayerColor
+import com.ludoshareef.core.RuleBook
+import com.ludoshareef.core.Rules
 
 @Composable
 fun LudoTheme(content: @Composable () -> Unit) = MaterialTheme(
@@ -121,8 +122,8 @@ fun CreamDialog(title: String, onDismiss: () -> Unit, content: @Composable Colum
 }
 
 @Composable
-fun RulesDialog(onDismiss: () -> Unit) = CreamDialog("How to play", onDismiss) {
-    for ((name, detail) in Texts.RULES) {
+fun RulesDialog(rules: Rules, onDismiss: () -> Unit) = CreamDialog("How to play", onDismiss) {
+    for ((name, detail) in RuleBook.describe(rules)) {
         Text(name, color = Palette.Ink, fontWeight = FontWeight.Bold)
         Text(detail, Modifier.padding(bottom = 12.dp), color = Palette.Ink)
     }

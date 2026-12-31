@@ -233,7 +233,7 @@ private fun Station(ui: GameUi, player: PlayerUi, area: Area, angle: Int, action
     val sideways = angle % 180 != 0
     val width = if (sideways) area.height else area.width
     val height = if (sideways) area.width else area.height
-    val dice = if (player.active) ui.bank.size + (if (ui.isRollPhase) 1 else 0) else 0
+    val dice = if (player.active) bankDice(ui.bank).size + (if (ui.isRollPhase) 1 else 0) else 0
     val layout = TableLayout.station(width, height, dice)
 
     Box(Modifier.place(area), Alignment.Center) {
@@ -241,14 +241,10 @@ private fun Station(ui: GameUi, player: PlayerUi, area: Area, angle: Int, action
             val gap = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
             val stack = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
             val content: @Composable () -> Unit = {
-                Identity(player)
-                if (player.active) {
-                    if (layout.shape == StationShape.COLUMN) {
-                        Column(verticalArrangement = stack) { Dice(ui, layout.die.dp, actions) }
-                    } else {
-                        Row(horizontalArrangement = gap) { Dice(ui, layout.die.dp, actions) }
-                    }
-                }
+                Identity(player, ui.rules.killToEnterHome)
+                if (player.active) FlowRow(
+                    horizontalArrangement = gap, verticalArrangement = stack, maxItemsInEachRow = layout.perLine,
+                ) { Dice(ui, layout.die.dp, actions) }
             }
             if (layout.shape == StationShape.ROW) {
                 Row(horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) { content() }
@@ -259,13 +255,14 @@ private fun Station(ui: GameUi, player: PlayerUi, area: Area, angle: Int, action
     }
 }
 
-/** The player's piece, a lock until their first kill, and a dot for each piece at home. */
+/** The player's piece, a lock until their first kill if one is needed, and a dot for each piece at home. */
 @Composable
-private fun Identity(player: PlayerUi) = Column(
+private fun Identity(player: PlayerUi, killToEnterHome: Boolean) = Column(
     Modifier
         .size(TableLayout.IDENTITY.dp)
         .clearAndSetSemantics {
-            contentDescription = "${player.name}, ${if (player.gateOpen) "gate open" else "no kill yet"}, ${player.home} of 4 home"
+            val gate = if (!killToEnterHome) "" else if (player.gateOpen) "gate open, " else "no kill yet, "
+            contentDescription = "${player.name}, $gate${player.home} of 4 home"
             selected = player.active
         },
     Arrangement.SpaceBetween,
@@ -273,7 +270,7 @@ private fun Identity(player: PlayerUi) = Column(
 ) {
     Box(Modifier.size(40.dp)) {
         Image(painterResource(player.color.piece), null, Modifier.fillMaxSize())
-        Image(
+        if (killToEnterHome) Image(
             painterResource(if (player.gateOpen) R.drawable.gate_open else R.drawable.gate_locked), null,
             Modifier.align(Alignment.BottomEnd).offset(8.dp, 3.dp).size(21.dp).background(Palette.Ink, CircleShape).padding(3.dp),
         )
@@ -293,17 +290,24 @@ private fun Identity(player: PlayerUi) = Column(
 @Composable
 private fun Dice(ui: GameUi, size: Dp, actions: GameActions) {
     val shape = RoundedCornerShape(size / 5)
-    val chosen = ui.bank.indexOf(ui.selected ?: 0) // with two equal numbers, only one is about to be spent
-    ui.bank.forEachIndexed { i, value ->
-        Image(
-            painterResource(dieArt(value)), "Use $value",
+    val dice = bankDice(ui.bank)
+    val chosen = dice.indexOfFirst { it.value == ui.selected } // with two equal numbers, only one is about to be spent
+    dice.forEachIndexed { i, (value, count) ->
+        Box(
             Modifier
                 .size(size)
                 .clip(shape)
                 .selectable(i == chosen, enabled = value in ui.usable, role = Role.RadioButton) { actions.select(value) }
                 .background(if (i == chosen) Palette.Magenta else Color.Transparent)
                 .padding(size / 14),
-        )
+        ) {
+            Image(painterResource(dieArt(value)), if (count > 1) "Use $value, $count left" else "Use $value", Modifier.fillMaxSize())
+            if (count > 1) Text(
+                "×$count",
+                Modifier.align(Alignment.TopEnd).background(Palette.Ink, CircleShape).padding(horizontal = 5.dp),
+                Palette.Cream, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.ExtraBold,
+            )
+        }
     }
     if (!ui.isRollPhase) return
     val spin by animateFloatAsState(if (ui.rolling) 360f else 0f, if (ui.rolling) tween(420, easing = LinearEasing) else snap(), label = "spin")

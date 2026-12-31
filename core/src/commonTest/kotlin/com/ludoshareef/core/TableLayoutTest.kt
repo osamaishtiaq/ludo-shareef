@@ -56,6 +56,21 @@ class TableLayoutTest {
         }
     }
 
+    @Test fun a_long_bank_still_fits() {
+        assertEquals(listOf(6, 6, 3).map { BankDie(it, 1) }, bankDice(listOf(6, 6, 3)))
+        assertEquals(listOf(BankDie(6, 3), BankDie(3, 1)), bankDice(listOf(6, 6, 3, 6)))
+        for ((w, h) in sizes) for (s in TableLayout.arrange(w, h).stations) for (dice in 1..7) {
+            for ((sw, sh) in listOf(s.width to s.height, s.height to s.width)) {
+                val layout = TableLayout.station(sw, sh, dice)
+                val lines = (dice + layout.perLine - 1) / layout.perLine
+                val wide = layout.perLine * (layout.die + 4) + if (layout.shape == StationShape.ROW) TableLayout.IDENTITY else 0.0
+                val high = lines * (layout.die + 4) + if (layout.shape == StationShape.ROW) 0.0 else TableLayout.IDENTITY
+                assertTrue(wide <= sw + 4 && high <= sh + 4, "$dice dice overflow $sw x $sh: $layout")
+                assertTrue(layout.die >= 30, "$dice dice in $sw x $sh are only ${layout.die}")
+            }
+        }
+    }
+
     @Test fun a_fold_keeps_the_board_on_one_side() {
         val table = TableLayout.arrange(701.0, 841.0, Fold(true, 410.0, 431.0))
         assertTrue(table.isSplit && table.board.bottom <= 410 && table.stations.all { it.y >= 431 })

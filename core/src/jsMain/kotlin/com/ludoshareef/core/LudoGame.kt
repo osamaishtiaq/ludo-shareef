@@ -26,6 +26,9 @@ class LudoGame internal constructor(private val session: GameSession) {
         out.phase = s.phase.name
         out.bank = s.bank.toTypedArray()
         out.bonusRolls = s.bonusRolls
+        out.sixesInARow = s.sixesInARow
+        out.killToEnterHome = s.rules.killToEnterHome
+        out.gatesOpen = s.seats.indices.map(s::gateOpen).toTypedArray()
         out.ranking = s.ranking.toTypedArray()
         out.isBotTurn = session.isBotTurn
         out.turns = turns
@@ -61,6 +64,9 @@ class LudoGame internal constructor(private val session: GameSession) {
     fun move(token: Int, die: Int): Array<dynamic> = session.move(Move(token, die)).map(::eventObject).toTypedArray()
     fun save(): String = session.save()
 
+    /** Ids of the options this game is played with. */
+    fun options(): Array<String> = RuleOption.entries.filter { it.isOn(session.state.rules) }.map { it.name }.toTypedArray()
+
     private fun moveObject(move: Move): dynamic {
         val o = js("({})")
         o.token = move.token
@@ -82,6 +88,7 @@ class LudoGame internal constructor(private val session: GameSession) {
                 o.type = "captured"; o.by = event.by; o.player = event.player; o.token = event.token; o.from = event.from
             }
             is Event.GateOpened -> { o.type = "gateOpened"; o.player = event.player }
+            is Event.SentBack -> { o.type = "sentBack"; o.player = event.player; o.token = event.token }
             is Event.ReachedHome -> { o.type = "reachedHome"; o.player = event.player; o.token = event.token }
             is Event.BonusRoll -> { o.type = "bonusRoll"; o.player = event.player }
             is Event.NumbersLost -> {
@@ -95,16 +102,14 @@ class LudoGame internal constructor(private val session: GameSession) {
     }
 }
 
-/** [colors] are lower-case colour names in clockwise order; [bots] says which of them the computer plays. */
+/**
+ * [colors] are lower-case colour names in clockwise order; [bots] says which of them the computer plays;
+ * [options] are the ids of the rule options that are on.
+ */
 @JsExport
-fun newGame(
-    colors: Array<String>,
-    bots: Array<Boolean>,
-    bonusRollOnCapture: Boolean,
-    bonusRollOnHome: Boolean,
-): LudoGame {
+fun newGame(colors: Array<String>, bots: Array<Boolean>, options: Array<String>): LudoGame {
     val seats = colors.mapIndexed { i, name -> Seat(PlayerColor.valueOf(name.uppercase()), bots[i]) }
-    return LudoGame(GameSession(GameState.new(seats, Rules(bonusRollOnCapture, bonusRollOnHome))))
+    return LudoGame(GameSession(GameState.new(seats, rulesWith(options))))
 }
 
 /** Null when the save cannot be read. */
@@ -128,6 +133,7 @@ fun stationLayout(width: Double, height: Double, dice: Int): dynamic {
     val out = js("({})")
     out.shape = layout.shape.name.lowercase()
     out.die = layout.die
+    out.perLine = layout.perLine
     return out
 }
 
@@ -147,3 +153,37 @@ private fun areaObject(area: Area): dynamic {
     o.height = area.height
     return o
 }
+
+/** The rule options for the settings page: `id`, `title`, what `on` and `off` mean, and the id it `needs` to
+ * have any effect. All are on by default. */
+@JsExport
+fun ruleOptions(): Array<dynamic> = RuleOption.entries.map {
+    val o = js("({})")
+    o.id = it.name
+    o.title = it.title
+    o.on = it.on
+    o.off = it.off
+    o.needs = it.needs?.name
+    o
+}.toTypedArray()
+
+/** "How to play" for the given options, as `title` and `body` pairs. */
+@JsExport
+fun describeRules(options: Array<String>): Array<dynamic> = RuleBook.describe(rulesWith(options)).map {
+    val o = js("({})")
+    o.title = it.title
+    o.body = it.body
+    o
+}.toTypedArray()
+
+/** The dice to show for a bank: `value`, and `count` when one die stands for several. */
+@JsExport
+fun dieGroups(bank: Array<Int>): Array<dynamic> = bankDice(bank.toList()).map {
+    val o = js("({})")
+    o.value = it.value
+    o.count = it.count
+    o
+}.toTypedArray()
+
+private fun rulesWith(options: Array<String>): Rules =
+    RuleOption.entries.fold(Rules()) { rules, option -> option.set(rules, option.name in options) }

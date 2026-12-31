@@ -1,5 +1,5 @@
 /** Runs one game: asks the engine, plays back its events, and waits for the player. */
-import { facing } from '../engine/ludo-core.mjs';
+import { dieGroups, facing } from '../engine/ludo-core.mjs';
 import { Board } from './board.js';
 import { layOut } from './layout.js';
 
@@ -85,7 +85,7 @@ export class GameView {
   // ---- asking the player
 
   async askForRoll(state) {
-    this.say(state.bank.length ? 'Six! Roll again' : `${this.whose(state.current)} turn. Roll the dice`);
+    this.say(state.sixesInARow ? 'Six! Roll again' : `${this.whose(state.current)} turn. Roll the dice`);
     this.showDice({ canRoll: true });
     this.stations[state.current].querySelector('.roll').focus({ preventScroll: true });
     await this.ask((a) => a.roll);
@@ -156,6 +156,14 @@ export class GameView {
           this.refreshPlayers();
           await this.announce(`${you ? 'Your' : `${who}'s`} gate is open`, 'Gate open');
           break;
+        case 'sentBack': {
+          const p = this.engine.point(e.player, e.token, -1);
+          this.board.glide(e.player, e.token, true);
+          this.board.place(e.player, e.token, p.x, p.y, p.scale);
+          await this.announce(`Everyone is stuck. One of ${you ? 'your' : `${who}'s`} pieces goes back to the yard`, 'Stuck: one goes back');
+          this.board.glide(e.player, e.token, false);
+          break;
+        }
         case 'reachedHome':
           await this.announce(`${you ? 'Your' : `${who}'s`} piece is home`, 'Home!');
           break;
@@ -235,29 +243,31 @@ export class GameView {
   refreshPlayers() {
     const state = this.engine.state();
     state.seats.forEach((seat, i) => {
-      const open = state.captures[i] > 0;
+      const open = state.gatesOpen[i];
       const home = state.positions[i].filter((p) => p === HOME).length;
       const identity = this.stations[i].querySelector('.identity');
-      identity.setAttribute('aria-label', `${this.names[i]}, ${open ? 'gate open' : 'no kill yet'}, ${home} of 4 home`);
+      identity.setAttribute('aria-label', `${this.names[i]}, ${state.killToEnterHome ? (open ? 'gate open, ' : 'no kill yet, ') : ''}${home} of 4 home`);
       const lock = image(open ? 'gate_open' : 'gate_locked', '');
       lock.className = 'lock';
       const pips = document.createElement('span');
       pips.className = 'pips';
       for (let k = 0; k < 4; k++) pips.append(Object.assign(document.createElement('b'), { className: k < home ? 'in' : '' }));
-      identity.replaceChildren(image(`piece_${seat.color}`, ''), lock, pips);
+      identity.replaceChildren(image(`piece_${seat.color}`, ''), ...(state.killToEnterHome ? [lock] : []), pips);
     });
   }
 
   /** Dice for the current player only: the banked numbers, and the die while they are still rolling. */
   showDice({ canRoll = false, rolling = false, usable = [], selected = null, onSelect } = {}) {
-    const chosen = this.bank.indexOf(selected); // with two equal numbers, only one is about to be spent
-    const dice = this.bank.map((value, i) => {
+    const groups = dieGroups(this.bank);
+    const chosen = groups.findIndex((g) => g.value === selected); // with two equal numbers, only one is about to be spent
+    const dice = groups.map(({ value, count }, i) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'number';
       button.disabled = !usable.includes(value);
       button.setAttribute('aria-pressed', String(i === chosen));
-      button.append(image(`die_${value}`, `Use ${value}`));
+      button.append(image(`die_${value}`, count > 1 ? `Use ${value}, ${count} left` : `Use ${value}`));
+      if (count > 1) button.dataset.count = `×${count}`;
       button.addEventListener('click', () => onSelect?.(value));
       return button;
     });

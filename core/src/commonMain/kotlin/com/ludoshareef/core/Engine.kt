@@ -43,13 +43,14 @@ object Engine {
         var bonus = state.bonusRolls
         var ranking = state.ranking
 
-        for (victim in capturedBy(state, target)) { // R-KILL-1
+        val victims = capturedBy(state, target)
+        for (victim in victims) { // R-KILL-1
             events += Event.Captured(player, victim.player, victim.token, positions[victim.player][victim.token])
             positions[victim.player][victim.token] = Track.YARD
-            if (captures[player] == 0) events += Event.GateOpened(player) // R-KILL-5
+            if (captures[player] == 0 && state.rules.killToEnterHome) events += Event.GateOpened(player) // R-KILL-5
             captures = captures.mapIndexed { i, n -> if (i == player) n + 1 else n }
-            if (state.rules.bonusRollOnCapture) bonus++ // R-BONUS-1
         }
+        if (victims.isNotEmpty() && state.rules.bonusRollOnCapture) bonus++ // R-BONUS-1
 
         if (target == Track.HOME) {
             events += Event.ReachedHome(player, move.token)
@@ -67,6 +68,7 @@ object Engine {
             bank = state.bank - move.die, // removes one occurrence
             bonusRolls = bonus,
             ranking = ranking,
+            isStalemate = state.isStalemate && victims.isEmpty(),
         )
         return Step(settle(moved, events), events)
     }
@@ -80,30 +82,44 @@ object Engine {
             events += Event.GameOver // R-END-2
             return state.copy(phase = Phase.OVER, bank = emptyList(), bonusRolls = 0, ranking = state.ranking + left)
         }
+        if (state.bonusRolls > 0) { // R-BONUS-1: at once, keeping the numbers not yet spent
+            events += Event.BonusRoll(player)
+            return state.copy(phase = Phase.ROLL, sixesInARow = 0, bonusRolls = state.bonusRolls - 1)
+        }
         if (usableMoves(state).isNotEmpty()) return state.copy(phase = Phase.MOVE)
         if (state.bank.isNotEmpty()) events += Event.NumbersLost(player, state.bank) // R-ROLL-4
-        if (state.bonusRolls > 0) {
-            events += Event.BonusRoll(player)
-            return state.copy(
-                phase = Phase.ROLL,
-                bank = emptyList(),
-                sixesInARow = 0,
-                bonusRolls = state.bonusRolls - 1,
-            )
-        }
         return nextTurn(state, events)
     }
+
+    /** All four pieces wait at a closed gate, and may not go round again. */
+    private fun isStuck(state: GameState, player: Int): Boolean =
+        !state.rules.lapWithoutKill && !state.gateOpen(player) && state.positions[player].all { it == Track.GATE }
 
     private fun nextTurn(state: GameState, events: MutableList<Event>): GameState {
         var next = state.current
         do next = (next + 1) % state.seats.size while (next in state.ranking)
         events += Event.TurnStarted(next)
-        return state.copy(
+        val started = state.copy(
             current = next,
             phase = Phase.ROLL,
             bank = emptyList(),
             sixesInARow = 0,
             bonusRolls = 0,
+        )
+        return if (isStuck(started, next)) sendOneBack(started, events) else started
+    }
+
+    /** R-MOVE-5: nothing happens until everyone is stuck; then each stuck player gives up one piece's lap. */
+    private fun sendOneBack(state: GameState, events: MutableList<Event>): GameState {
+        val inPlay = state.seats.indices.filter { it !in state.ranking }
+        if (!state.isStalemate && !inPlay.all { isStuck(state, it) }) return state
+        val token = TOKENS_PER_PLAYER - 1
+        events += Event.SentBack(state.current, token)
+        return state.copy(
+            isStalemate = true,
+            positions = state.positions.mapIndexed { player, tokens ->
+                if (player == state.current) tokens.toMutableList().also { it[token] = Track.YARD } else tokens
+            },
         )
     }
 
@@ -114,24 +130,21 @@ object Engine {
 
     private fun pathOf(state: GameState, move: Move): List<Int>? {
         val player = state.current
-        return Track.path(state.positions[player][move.token], move.die, state.gateOpen(player))
+        return Track.path(state.positions[player][move.token], move.die, state.gateOpen(player), state.rules.lapWithoutKill)
     }
 
-    /** Colours with one piece at [target] lose it (R-KILL-1, 7). A jori is safe and shares the square (R-KILL-2). */
-    private fun capturedBy(state: GameState, target: Int): List<Piece> =
-        opponentsAt(state, target).groupBy { it.player }.values.filter { it.size == 1 }.flatten()
-
-    /** Opposing pieces the current player would meet at [target]. None on safe squares (R-KILL-4). */
-    private fun opponentsAt(state: GameState, target: Int): List<Piece> {
+    /** Opposing pieces the current player captures by landing on [target]. */
+    private fun capturedBy(state: GameState, target: Int): List<Piece> {
         if (!Track.isOnTrack(target)) return emptyList()
         val square = Track.square(state.seats[state.current].color, target)
-        if (Track.isSafeSquare(square)) return emptyList()
-        return state.positions.flatMapIndexed { player, tokens ->
-            if (player == state.current) emptyList()
-            else tokens.indices
+        if (Track.isSafeSquare(square)) return emptyList() // R-KILL-4
+        val there = state.positions.flatMapIndexed { player, tokens ->
+            tokens.indices
                 .filter { Track.isOnTrack(tokens[it]) && Track.square(state.seats[player].color, tokens[it]) == square }
                 .map { Piece(player, it) }
         }
+        if (state.rules.stacksAreSafe && there.size >= 2) return emptyList() // R-KILL-2
+        return there.filter { it.player != state.current }
     }
 
     private data class Piece(val player: Int, val token: Int)

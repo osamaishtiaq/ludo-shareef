@@ -32,16 +32,26 @@
           </div>
         </fieldset>
         <div id="seats" class="seats"></div>
-        <label class="switch" id="face-row"><span>Turn dice to face each player</span><input type="checkbox" id="face" role="switch"></label>
-        <fieldset class="options">
-          <legend>Bonus rolls</legend>
-          <label class="switch"><span>For a kill</span><input type="checkbox" name="capture" role="switch" checked></label>
-          <label class="switch"><span>For bringing a piece home</span><input type="checkbox" name="home" role="switch" checked></label>
-        </fieldset>
         <button class="button primary">Start game</button>
-        <button type="button" class="button quiet" data-open="rules">How to play</button>
+        <div class="pair">
+          <button type="button" class="button quiet" data-rules>How to play</button>
+          <button type="button" class="button quiet" id="open-settings">Settings</button>
+        </div>
       </form>
     </div>
+  </main>
+
+  <main id="settings" class="settings" hidden>
+    <header>
+      <h1>Settings</h1>
+      <button type="button" class="button quiet" id="close-settings">Done</button>
+    </header>
+    <h2>Rules</h2>
+    <p class="note">Used from the next game you start.</p>
+    <div id="rule-settings"></div>
+    <button type="button" class="button quiet" data-rules>How to play with these rules</button>
+    <h2>This device</h2>
+    <div id="device-settings"></div>
   </main>
 
   <main id="game" class="game" hidden>
@@ -62,20 +72,7 @@
 
   <dialog id="rules" aria-labelledby="rules-title">
     <h2 id="rules-title">How to play</h2>
-    <dl>
-      <dt>No kill, no home</dt>
-      <dd>Capture at least one opposing piece before any of yours can turn into the home column. Until then your pieces keep going round.</dd>
-      <dt>Roll first, then move</dt>
-      <dd>A six gives another roll. When you finish rolling, spend the numbers in any order on any pieces.</dd>
-      <dt>Three sixes burn</dt>
-      <dd>Three sixes in a row and you lose every number from that turn.</dd>
-      <dt>A jori is safe</dt>
-      <dd>Two or more of your pieces on one square cannot be captured. Opponents can land there too, without a kill. If you leave one piece behind, the next opponent to land there captures it.</dd>
-      <dt>Stars are safe</dt>
-      <dd>Nobody is captured on a star or a start square.</dd>
-      <dt>Getting out and getting in</dt>
-      <dd>Only a six brings a piece out. Reaching home needs the exact number.</dd>
-    </dl>
+    <dl id="rules-list"></dl>
     <form method="dialog"><button class="button primary">Close</button></form>
   </dialog>
 

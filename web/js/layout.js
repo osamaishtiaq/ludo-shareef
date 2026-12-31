@@ -32,8 +32,9 @@ export function layOut(game, { board, menu, stations }, facePlayers) {
   put(menu, shifted(table.menu));
   for (const { element, corner, dice } of stations) {
     const size = put(element, shifted(table.stations[corner]), facePlayers ? facing(corner) : 0);
-    const { shape, die } = stationLayout(size.width, size.height, dice);
+    const { shape, die, perLine } = stationLayout(size.width, size.height, dice);
     element.dataset.shape = shape;
     element.style.setProperty('--die', `${die}px`);
+    element.style.setProperty('--per-line', perLine);
   }
 }

@@ -33,9 +33,9 @@ object Track {
 
     /**
      * Every position a piece passes through when it spends [die], or null if it cannot use that number.
-     * Other pieces are not considered here.
+     * Other pieces are not considered here. [lap] says whether a piece may go round again at a closed gate.
      */
-    fun path(from: Int, die: Int, gateOpen: Boolean): List<Int>? {
+    fun path(from: Int, die: Int, gateOpen: Boolean, lap: Boolean = true): List<Int>? {
         if (from == HOME) return null
         if (from == YARD) return if (die == 6) listOf(START) else null // R-MOVE-1
         val path = ArrayList<Int>(die)
@@ -44,6 +44,7 @@ object Track {
             at = when {
                 at == HOME -> return null // R-MOVE-2
                 at == GATE && gateOpen -> COLUMN_FIRST // R-MOVE-3
+                at == GATE && !lap -> return null // R-MOVE-4, off
                 at == PAST_GATE -> START // R-MOVE-4
                 else -> at + 1
             }

@@ -2,6 +2,8 @@ package com.ludoshareef.app
 
 import android.content.Context
 import androidx.core.content.edit
+import com.ludoshareef.core.RuleOption
+import com.ludoshareef.core.Rules
 
 /** Keeps the unfinished game, if there is one. */
 class SaveStore(context: Context) {
@@ -26,7 +28,17 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(FACE_PLAYERS, true)
         set(on) = prefs.edit { putBoolean(FACE_PLAYERS, on) }
 
+    /** Rules for the next game. */
+    var rules: Rules
+        get() = RuleOption.entries.fold(Rules()) { rules, option ->
+            option.set(rules, prefs.getBoolean(RULE + option.name, option.isOn(rules)))
+        }
+        set(rules) = prefs.edit {
+            for (option in RuleOption.entries) putBoolean(RULE + option.name, option.isOn(rules))
+        }
+
     private companion object {
+        const val RULE = "rule."
         const val VIBRATION = "vibration"
         const val FACE_PLAYERS = "facePlayers"
     }

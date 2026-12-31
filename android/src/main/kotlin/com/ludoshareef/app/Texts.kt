@@ -4,7 +4,8 @@ import com.ludoshareef.core.Event
 import com.ludoshareef.core.PlayerColor
 
 /**
- * Everything the game says while playing. Kept together so it can be translated in one place.
+ * Everything the game says while playing. Kept together so it can be translated in one place;
+ * the rules are worded in core, in RuleBook.
  * Sentences are for screen readers; [short] is what appears on the board.
  */
 class Texts(private val names: List<String>) {
@@ -20,6 +21,7 @@ class Texts(private val names: List<String>) {
         is Event.TurnBurned -> "3 sixes: burned!"
         is Event.Captured -> "Kill!"
         is Event.GateOpened -> "Gate open"
+        is Event.SentBack -> "Stuck: one goes back"
         is Event.ReachedHome -> "Home!"
         is Event.NumbersLost -> "No move"
         is Event.BonusRoll -> "+1 roll"
@@ -35,6 +37,7 @@ class Texts(private val names: List<String>) {
             "${names[event.by]} captured $victim!"
         }
         is Event.GateOpened -> "${whose(event.player)} gate is open"
+        is Event.SentBack -> "Everyone is stuck. One of ${if (isYou(event.player)) "your" else "${names[event.player]}'s"} pieces goes back to the yard"
         is Event.ReachedHome -> "${whose(event.player)} piece is home"
         is Event.NumbersLost -> "No move for ${event.values.joinToString(" and ")}"
         is Event.BonusRoll -> "Bonus roll for ${if (isYou(event.player)) "you" else names[event.player]}"
@@ -45,15 +48,6 @@ class Texts(private val names: List<String>) {
     companion object {
         const val YOU = "You"
         const val ROLL_AGAIN = "Six! Roll again"
-
-        val RULES = listOf(
-            "No kill, no home" to "Capture at least one opposing piece before any of yours can turn into the home column. Until then your pieces keep going round.",
-            "Roll first, then move" to "A six gives another roll. When you finish rolling, spend the numbers in any order on any pieces.",
-            "Three sixes burn" to "Three sixes in a row and you lose every number from that turn.",
-            "A jori is safe" to "Two or more of your pieces on one square cannot be captured. Opponents can land there too, without a kill. If you leave one piece behind, the next opponent to land there captures it.",
-            "Stars are safe" to "Nobody is captured on a star or a start square.",
-            "Getting out and getting in" to "Only a six brings a piece out. Reaching home needs the exact number.",
-        )
 
         fun color(color: PlayerColor) = color.name.lowercase().replaceFirstChar { it.uppercase() }
     }

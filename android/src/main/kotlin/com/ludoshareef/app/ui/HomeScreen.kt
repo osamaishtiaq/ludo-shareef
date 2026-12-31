@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,27 +30,20 @@ import com.ludoshareef.app.R
 import com.ludoshareef.app.Texts
 import com.ludoshareef.core.PlayerColor
 import com.ludoshareef.core.PlayerColor.*
-import com.ludoshareef.core.Rules
 import com.ludoshareef.core.Seat
 
 private val SEATS = mapOf(2 to listOf(RED, YELLOW), 3 to listOf(RED, GREEN, YELLOW), 4 to PlayerColor.entries.toList())
 
-/** [vibration] is null on devices that cannot vibrate, which hides the switch. */
 @Composable
 fun HomeScreen(
     canResume: Boolean,
     onResume: () -> Unit,
-    onStart: (List<Seat>, Rules) -> Unit,
-    onRules: () -> Unit,
-    vibration: Boolean?,
-    onVibration: (Boolean) -> Unit,
-    facePlayers: Boolean,
-    onFacePlayers: (Boolean) -> Unit,
+    onStart: (List<Seat>) -> Unit,
+    onHowToPlay: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     var count by rememberSaveable { mutableIntStateOf(2) }
     var bots by rememberSaveable { mutableStateOf(listOf(false, true, true, true)) }
-    var captureBonus by rememberSaveable { mutableStateOf(true) }
-    var homeBonus by rememberSaveable { mutableStateOf(true) }
 
     val setup: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -69,17 +59,14 @@ fun HomeScreen(
                     Modifier.width(220.dp).semantics { contentDescription = Texts.color(color) },
                 )
             }
-            if (SEATS.getValue(count).count { !bots[it.ordinal] } > 1) {
-                Option("Turn dice to face each player", facePlayers, onFacePlayers)
-            }
-            Heading("Bonus rolls")
-            Option("For a kill", captureBonus) { captureBonus = it }
-            Option("For bringing a piece home", homeBonus) { homeBonus = it }
+            Spacer(Modifier.height(4.dp))
             EnamelButton("Start game", {
-                onStart(SEATS.getValue(count).map { Seat(it, bots[it.ordinal]) }, Rules(captureBonus, homeBonus))
+                onStart(SEATS.getValue(count).map { Seat(it, bots[it.ordinal]) })
             }, Modifier.fillMaxWidth())
-            QuietButton("How to play", onRules, Modifier.fillMaxWidth())
-            if (vibration != null) Option("Vibration", vibration, onVibration)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuietButton("How to play", onHowToPlay, Modifier.weight(1f))
+                QuietButton("Settings", onSettings, Modifier.weight(1f))
+            }
         }
     }
 
@@ -138,21 +125,6 @@ private fun Trim(modifier: Modifier) {
 @Composable
 private fun Heading(text: String) =
     Text(text, Modifier.padding(top = 6.dp), Palette.Cream, fontWeight = FontWeight.Bold)
-
-@Composable
-private fun Option(text: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 44.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Text(text, Modifier.weight(1f), Palette.Cream)
-    Switch(
-        on, null,
-        colors = SwitchDefaults.colors(
-            checkedTrackColor = Palette.Marigold, checkedThumbColor = Palette.Ink, checkedBorderColor = Palette.Ink,
-            uncheckedTrackColor = Palette.Panel, uncheckedThumbColor = Palette.Sand, uncheckedBorderColor = Palette.Ink,
-        ),
-    )
-}
 
 @Composable
 private fun <T> Segments(items: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier) {

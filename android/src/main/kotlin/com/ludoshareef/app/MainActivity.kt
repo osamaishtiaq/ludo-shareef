@@ -52,17 +52,26 @@ class MainActivity : ComponentActivity() {
         val canResume by game.canResume.collectAsStateWithLifecycle()
         var showRules by rememberSaveable { mutableStateOf(false) }
 
+        var showSettings by rememberSaveable { mutableStateOf(false) }
+        val rules by game.rules.collectAsStateWithLifecycle()
+
         val now = ui
-        if (now == null) {
+        if (now == null && showSettings) {
             val facePlayers by game.facePlayers.collectAsStateWithLifecycle()
             val vibration by game.vibration.collectAsStateWithLifecycle()
+            BackHandler { showSettings = false }
+            SettingsScreen(
+                rules, game::setRules,
+                vibration.takeIf { haptics.isAvailable }, game::setVibration,
+                facePlayers, game::setFacePlayers,
+                onHowToPlay = { showRules = true },
+                onBack = { showSettings = false },
+            )
+        } else if (now == null) {
             HomeScreen(
                 canResume, game::resume, game::start,
-                onRules = { showRules = true },
-                vibration = vibration.takeIf { haptics.isAvailable },
-                onVibration = game::setVibration,
-                facePlayers = facePlayers,
-                onFacePlayers = game::setFacePlayers,
+                onHowToPlay = { showRules = true },
+                onSettings = { showSettings = true },
             )
         } else {
             BackHandler(onBack = game::leave)
@@ -74,7 +83,7 @@ class MainActivity : ComponentActivity() {
             GameScreen(now, rememberFold(), facePlayers, actions)
             now.places?.let { ResultDialog(it, game::playAgain, game::leave) }
         }
-        if (showRules) RulesDialog { showRules = false }
+        if (showRules) RulesDialog(now?.rules ?: rules) { showRules = false }
     }
 
     /** While a game is on: hide the system bars, and keep the screen on for players sharing one device. */

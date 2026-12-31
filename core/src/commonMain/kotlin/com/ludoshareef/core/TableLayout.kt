@@ -14,7 +14,16 @@ data class Arrangement(val board: Area, val stations: List<Area>, val menu: Area
 /** How a station arranges its parts, in the direction its player reads it. */
 enum class StationShape { BLOCK, ROW, COLUMN }
 
-data class StationLayout(val shape: StationShape, val die: Double)
+/** [perLine] is how many dice go side by side before the next line starts. */
+data class StationLayout(val shape: StationShape, val die: Double, val perLine: Int)
+
+/** One die to show from the bank. [count] is above 1 when it stands for several equal numbers. */
+data class BankDie(val value: Int, val count: Int)
+
+/** Every number as its own die, as on a table, until there are too many; then equal numbers share one. */
+fun bankDice(bank: List<Int>): List<BankDie> =
+    if (bank.size <= 3) bank.map { BankDie(it, 1) }
+    else bank.groupingBy { it }.eachCount().map { BankDie(it.key, it.value) }
 
 /**
  * Sizes the game screen, in dp or CSS pixels. The board gets nearly the whole short side; the stations share the
@@ -27,7 +36,7 @@ object TableLayout {
     const val IDENTITY = 52.0
     private const val EDGE = 4.0
     private const val STRIP = 72.0
-    private const val MOST_DICE = 3
+    private const val USUAL_DICE = 3
     private const val BIGGEST_DIE = 84.0
 
     fun arrange(width: Double, height: Double, fold: Fold? = null): Arrangement =
@@ -92,22 +101,30 @@ object TableLayout {
     }
 
     /**
-     * Fits [dice] dice into a station of this size, as its player sees it. The shape is chosen for a full bank,
-     * so it does not change while dice come and go.
+     * Fits [dice] dice into a station of this size, as its player sees it. The shape is chosen for a usual full
+     * bank, so it does not change while dice come and go.
      */
     fun station(width: Double, height: Double, dice: Int): StationLayout {
-        val shape = StationShape.entries.maxBy { dieSize(it, width, height, MOST_DICE) }
-        return StationLayout(shape, dieSize(shape, width, height, dice.coerceIn(1, MOST_DICE)).coerceIn(24.0, BIGGEST_DIE))
+        val shape = StationShape.entries.maxBy { fit(it, width, height, USUAL_DICE).first }
+        val (die, perLine) = fit(shape, width, height, maxOf(dice, 1))
+        return StationLayout(shape, die.coerceIn(24.0, BIGGEST_DIE), perLine)
     }
 
-    private fun dieSize(shape: StationShape, width: Double, height: Double, dice: Int): Double {
+    /** The biggest die that fits, and how many go on a line. */
+    private fun fit(shape: StationShape, width: Double, height: Double, dice: Int): Pair<Double, Int> {
         val w = width - EDGE
         val h = height - EDGE
-        val gaps = EDGE * (dice - 1)
-        return when (shape) {
-            StationShape.BLOCK -> minOf((w - gaps) / dice, h - IDENTITY - EDGE)
-            StationShape.ROW -> minOf((w - IDENTITY - EDGE - gaps) / dice, h)
-            StationShape.COLUMN -> minOf(w, (h - IDENTITY - EDGE - gaps) / dice)
+        val roomWide = if (shape == StationShape.ROW) w - IDENTITY - EDGE else w
+        val roomHigh = if (shape == StationShape.ROW) h else h - IDENTITY - EDGE
+        fun size(perLine: Int): Double {
+            val lines = (dice + perLine - 1) / perLine
+            return minOf((roomWide - EDGE * (perLine - 1)) / perLine, (roomHigh - EDGE * (lines - 1)) / lines)
         }
+        val perLine = when (shape) {
+            StationShape.ROW -> dice
+            StationShape.COLUMN -> 1
+            StationShape.BLOCK -> if (dice <= USUAL_DICE) dice else (1..dice).maxBy(::size)
+        }
+        return size(perLine) to perLine
     }
 }

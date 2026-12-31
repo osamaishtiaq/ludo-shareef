@@ -6,6 +6,8 @@ Ludo with Pakistani house rules, for Android and the browser. No server, no acco
 - **Roll first, then move**: bank every number from your sixes, then spend them in any order.
 - **A jori is safe**, and **three sixes burn** the turn.
 
+Some of these can be switched off under Settings.
+
 Full rules: [docs/rules.md](docs/rules.md)
 
 ## Run it

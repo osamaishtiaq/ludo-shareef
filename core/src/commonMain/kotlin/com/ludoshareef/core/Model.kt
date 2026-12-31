@@ -9,6 +9,12 @@ enum class PlayerColor { RED, GREEN, YELLOW, BLUE }
 data class Rules(
     val bonusRollOnCapture: Boolean = true,
     val bonusRollOnHome: Boolean = true,
+    /** When off, pieces enter their home column without a kill, and [lapWithoutKill] means nothing. */
+    val killToEnterHome: Boolean = true,
+    /** When off, pieces wait at the gate until their player has a kill. */
+    val lapWithoutKill: Boolean = true,
+    /** When off, stacked pieces can be captured. */
+    val stacksAreSafe: Boolean = true,
 )
 
 data class Seat(val color: PlayerColor, val isBot: Boolean)
@@ -34,8 +40,10 @@ data class GameState(
     val bonusRolls: Int,
     /** Players who have finished, best first. */
     val ranking: List<Int>,
+    /** True from the moment every player is stuck at a closed gate until the next capture, see R-MOVE-5. */
+    val isStalemate: Boolean = false,
 ) {
-    fun gateOpen(player: Int): Boolean = captures[player] > 0
+    fun gateOpen(player: Int): Boolean = !rules.killToEnterHome || captures[player] > 0
 
     companion object {
         fun new(seats: List<Seat>, rules: Rules = Rules(), first: Int = 0): GameState {
@@ -71,6 +79,8 @@ sealed interface Event {
     data class Moved(val player: Int, val token: Int, val path: List<Int>) : Event
     data class Captured(val by: Int, val player: Int, val token: Int, val from: Int) : Event
     data class GateOpened(val player: Int) : Event
+    /** Everyone was stuck, so this piece went from the gate back to its yard. */
+    data class SentBack(val player: Int, val token: Int) : Event
     data class ReachedHome(val player: Int, val token: Int) : Event
     data class BonusRoll(val player: Int) : Event
 

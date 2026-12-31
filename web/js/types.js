@@ -7,7 +7,7 @@
  * @typedef {{player: number, token: number, x: number, y: number, scale: number, count: number}} Placement
  * @typedef {{
  *   seats: Seat[], positions: number[][], captures: number[], current: number,
- *   phase: 'ROLL'|'MOVE'|'OVER', bank: number[], bonusRolls: number, ranking: number[], isBotTurn: boolean, turns: number
+ *   phase: 'ROLL'|'MOVE'|'OVER', bank: number[], bonusRolls: number, sixesInARow: number, gatesOpen: boolean[], killToEnterHome: boolean, ranking: number[], isBotTurn: boolean, turns: number
  * }} State
  * @typedef {{type: string, player?: number, [key: string]: any}} GameEvent
  */

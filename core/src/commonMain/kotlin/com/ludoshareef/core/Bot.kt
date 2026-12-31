@@ -20,6 +20,9 @@ object Bot {
         if (to == Track.HOME) score += 90
         else if (Track.isInColumn(to) && !Track.isInColumn(from)) score += 60
 
+        // Waiting at a closed gate wins nothing; stay behind the others, where a kill is possible.
+        if (to == Track.GATE && !after.gateOpen(me) && !state.rules.lapWithoutKill) score -= 20
+
         // Judge danger from the position itself, whoever's turn comes next.
         score += (danger(state, me, move.token) - danger(after, me, move.token)) / 2
         for (token in 0 until TOKENS_PER_PLAYER) {
@@ -33,12 +36,16 @@ object Bot {
         val position = state.positions[player][token]
         if (!Track.isOnTrack(position)) return 0
         val square = Track.square(state.seats[player].color, position)
-        if (Track.isSafeSquare(square) || state.positions[player].count { it == position } > 1) return 0
+        val company = state.positions.withIndex().sumOf { (other, tokens) ->
+            tokens.count { Track.isOnTrack(it) && Track.square(state.seats[other].color, it) == square }
+        }
+        val stacked = state.rules.stacksAreSafe && company > 1
+        if (Track.isSafeSquare(square) || stacked) return 0
         val hunters = state.positions.withIndex().sumOf { (other, tokens) ->
             if (other == player) 0
             else tokens.count { at ->
                 Track.isOnTrack(at) && (1..6).any { die ->
-                    val end = Track.path(at, die, state.gateOpen(other))?.last()
+                    val end = Track.path(at, die, state.gateOpen(other), state.rules.lapWithoutKill)?.last()
                     end != null && Track.isOnTrack(end) && Track.square(state.seats[other].color, end) == square
                 }
             }
