@@ -101,6 +101,14 @@ object BoardGeometry {
         }.sortedWith(compareBy({ it.player }, { it.token }))
     }
 
+    /** Safe squares with a piece on them, which hides the star. Clients show that the square is safe around the piece. */
+    fun coveredStars(state: GameState, turns: Int = 0): List<BoardPoint> =
+        state.positions.flatMapIndexed { player, tokens ->
+            val color = state.seats[player].color
+            tokens.filter { Track.isOnTrack(it) && Track.isSafeSquare(Track.square(color, it)) }
+                .map { point(color, 0, it, turns) }
+        }.distinct()
+
     /** Index of the point nearest a tap at ([x], [y]), or null when none is within [REACH] squares. */
     fun nearest(x: Double, y: Double, points: List<BoardPoint>): Int? {
         fun distance(p: BoardPoint) = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)

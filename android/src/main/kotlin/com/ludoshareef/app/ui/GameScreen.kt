@@ -1,6 +1,7 @@
 package com.ludoshareef.app.ui
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -95,6 +96,9 @@ private const val FULL = 15 + 2 * FRAME
 /** Slightly wider than a square, so pieces stand out and are easy to tap. */
 private const val PIECE = 1.1f
 
+/** Wide enough for the points of the star to show around a piece. */
+private const val STAR = 1.6f
+
 /** The barrier's picture reaches past the square it stands on. */
 private const val BARRIER = 1.3f
 
@@ -140,20 +144,37 @@ private fun Board(ui: GameUi, size: Dp, activeCorner: Int?, onPick: (Int) -> Uni
                     .rotate(90f * player.corner),
             )
         }
-        for (spot in ui.landings.values.distinct()) {
-            val across = square * 0.8f
-            Spacer(
+        for (star in ui.stars) {
+            val across = square * STAR
+            Image(
+                painterResource(R.drawable.safe), null,
                 Modifier
-                    .offset(square * (FRAME + spot.x.toFloat()) - across / 2, square * (FRAME + spot.y.toFloat()) - across / 2)
-                    .size(across)
-                    .drawWithContent {
-                        val dash = this.size.minDimension / 7
-                        drawCircle(Palette.Ink, style = Stroke(3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))))
-                    },
+                    .offset(square * (FRAME + star.x.toFloat()) - across / 2, square * (FRAME + star.y.toFloat()) - across / 2)
+                    .size(across),
             )
         }
         for (piece in ui.pieces) key(piece.player, piece.token) {
             Piece(piece, square, piece.player == ui.current && piece.token in ui.movable) { onPick(piece.token) }
+        }
+        if (ui.landings.isNotEmpty()) Landings(ui.landings.values.distinct(), square, Modifier.zIndex(2.5f))
+    }
+}
+
+/** Turning dashed circles where the offered pieces would land, over any piece that is already there. */
+@Composable
+private fun Landings(spots: List<BoardPoint>, square: Dp, modifier: Modifier) {
+    val turn by rememberInfiniteTransition(label = "landing")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "landing")
+    // Read only while drawing, so the animation redraws this layer and nothing else.
+    Canvas(modifier.fillMaxSize()) {
+        val unit = square.toPx()
+        val radius = unit * 0.56f
+        val dash = (2 * Math.PI * radius / 16).toFloat()
+        val dashes = PathEffect.dashPathEffect(floatArrayOf(dash, dash), -turn * 2 * dash)
+        for (spot in spots) {
+            val centre = Offset((FRAME + spot.x.toFloat()) * unit, (FRAME + spot.y.toFloat()) * unit)
+            drawCircle(Palette.Cream, radius, centre, style = Stroke(unit * 0.2f))
+            drawCircle(Palette.Ink, radius, centre, style = Stroke(unit * 0.13f, pathEffect = dashes))
         }
     }
 }
@@ -241,7 +262,10 @@ private fun Station(ui: GameUi, player: PlayerUi, area: Area, angle: Int, action
     val dice = if (player.active) bankDice(ui.bank).size + (if (ui.isRollPhase) 1 else 0) else 0
     val layout = TableLayout.station(width, height, dice)
 
-    Box(Modifier.place(area), Alignment.Center) {
+    // While it is time to roll, a tap anywhere in the player's corner rolls the die.
+    val canRoll = player.active && ui.canRoll
+    val rollAnywhere = if (canRoll) Modifier.pointerInput(Unit) { detectTapGestures { actions.roll() } } else Modifier
+    Box(Modifier.place(area).then(rollAnywhere), Alignment.Center) {
         Box(Modifier.requiredSize(width.dp, height.dp).rotate(angle.toFloat()), Alignment.Center) {
             val gap = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
             val stack = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)

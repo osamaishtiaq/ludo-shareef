@@ -13,6 +13,7 @@ the board and pieces are the loudest things on screen.
   arrow takes its place. Beside each player, an empty medal turns gold. Both change shape as well as colour, and
   neither uses a player's colour.
 - **Fit for children.** The game says "capture", never "kill". No weapons, blood or hurt faces in the art, so that the app stores can rate it for everyone.
+- **A piece never hides that its square is safe.** The points of a star show around it.
 - **Dice show dots.** The flower face means "not rolled yet" and is never used for a number.
 - **Pieces and dice are flat, seen from straight above**, because the device lies on a table with people on every side. They
   stand out by a pale rim, a thick dark edge and a band of shine, not by depth or shadow.

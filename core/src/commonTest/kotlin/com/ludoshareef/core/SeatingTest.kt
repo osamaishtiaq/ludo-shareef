@@ -46,6 +46,17 @@ class SeatingTest {
         assertTrue(visitor.x - second.x >= visitor.scale * 0.9)
     }
 
+    @Test fun covered_stars_are_reported_once_each() {
+        // Red has two pieces on its star and one on an ordinary square; yellow shares red's star and is on its start.
+        val state = GameState.new(listOf(Seat(RED, false), Seat(YELLOW, false)))
+            .copy(positions = listOf(listOf(8, 8, 3, 53), listOf(34, 0, -1, -1)))
+        assertEquals(
+            setOf(BoardGeometry.point(RED, 0, 8), BoardGeometry.point(YELLOW, 0, 0)),
+            BoardGeometry.coveredStars(state).toSet(),
+        )
+        assertEquals(2, BoardGeometry.coveredStars(state).size)
+    }
+
     @Test fun a_tap_picks_the_nearest_piece_within_reach() {
         val points = listOf(BoardPoint(2.5, 6.5), BoardPoint(4.5, 6.5))
         assertEquals(0, BoardGeometry.nearest(3.2, 7.3, points))

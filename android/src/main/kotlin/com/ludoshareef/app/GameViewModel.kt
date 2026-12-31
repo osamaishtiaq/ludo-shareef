@@ -58,6 +58,8 @@ data class GameUi(
     /** Pieces of the current player that can use the selected number. */
     val movable: Set<Int> = emptySet(),
     val current: Int = 0,
+    /** Safe squares under a piece. */
+    val stars: List<BoardPoint> = emptyList(),
     /** Where each movable piece would land. */
     val landings: Map<Int, BoardPoint> = emptyMap(),
     /** True while the current player is still rolling, so the die is shown. */
@@ -298,6 +300,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             copy(
                 players = players(),
                 pieces = pieces(),
+                stars = BoardGeometry.coveredStars(state, turns),
                 bank = state.bank,
                 current = state.current,
                 isRollPhase = state.phase == Phase.ROLL,

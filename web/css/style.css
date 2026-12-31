@@ -174,15 +174,28 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .piece:focus-visible { outline: 3px solid var(--magenta); outline-offset: 4px; border-radius: 50%; }
 /* Its picture is 1.3 squares wide. */
 .barrier { position: absolute; width: 8.33%; pointer-events: none; }
+/* Turning dashed circles where the offered pieces would land, over any piece that is already there. */
 .landing {
   position: absolute;
-  width: 5.1%;
+  z-index: 3;
+  width: 8.2%;
   aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border: 3px dashed var(--ink);
+  border: calc(var(--square) * .2) solid var(--cream);
   border-radius: 50%;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
+.landing::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--square) * -.165);
+  border: calc(var(--square) * .13) dashed var(--ink);
+  border-radius: 50%;
+  animation: turn 7s linear infinite;
+}
+@keyframes turn { to { transform: rotate(360deg); } }
+.star { position: absolute; width: 10.26%; transform: translate(-50%, -50%); pointer-events: none; }
+.station:has(.roll:enabled) { cursor: pointer; }
 @keyframes ready { to { transform: translate(-50%, -50%) scale(calc(var(--scale, 1) * 1.1)); } }
 
 .flash {

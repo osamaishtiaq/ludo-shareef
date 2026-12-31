@@ -67,6 +67,15 @@ class TableLayoutTest {
         }
     }
 
+    @Test fun a_single_die_is_big_where_the_board_leaves_room() {
+        for ((w, h) in listOf(412.0 to 915.0, 915.0 to 412.0, 800.0 to 1280.0, 1280.0 to 800.0)) {
+            val s = TableLayout.arrange(w, h).stations[2]
+            assertTrue(TableLayout.station(s.width, s.height, 1).die >= if (h > w) 110.0 else 84.0, "$w x $h")
+            // Players sitting sideways must not get a small piece and medal in exchange.
+            assertTrue(TableLayout.station(s.height, s.width, 1).let { it.die >= 84 && it.identity >= 1.6 }, "$w x $h sideways")
+        }
+    }
+
     @Test fun the_player_and_medal_grow_where_there_is_room() {
         val phone = TableLayout.arrange(412.0, 915.0).stations[2]
         assertTrue(TableLayout.station(phone.width, phone.height, 1).identity >= 1.5)

@@ -370,6 +370,7 @@ const ASSETS = {
   peacock: { box: [-14, 14, 348, 214], art: peacock() },
   lettering: { box: [0, 0, 400, 186], art: lettering() },
   trim: { box: [0, 0, 60, 22], art: trim() },
+  safe: { box: [0, 0, 64, 64], art: [at(32, 32, [path(star8(30), { fill: C.cream, stroke: C.ink, width: 3, join: 'round' })])] },
   menu: { box: [0, 0, 24, 24], art: [path('M5 7H19M5 12H19M5 17H19', { stroke: C.cream, width: 2.6, cap: 'round' })] },
   barrier: { box: [0, 0, 52, 52], art: barrier() },
   way_in: { box: [0, 0, 52, 52], art: wayIn },

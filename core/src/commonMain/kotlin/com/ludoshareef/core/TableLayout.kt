@@ -38,14 +38,17 @@ object TableLayout {
     private const val EDGE = 4.0
     private const val STRIP = 72.0
     private const val USUAL_DICE = 3
-    private const val BIGGEST_DIE = 84.0
+    private const val BIGGEST_DIE = 112.0
+
+    /** Room kept for a die when sizing the player's piece. A die grows past this only into space left over. */
+    private const val GOOD_DIE = 84.0
 
     fun arrange(width: Double, height: Double): Arrangement {
         val short = minOf(width, height)
         val long = maxOf(width, height)
         val size = maxOf(minOf(short - 2 * EDGE, long - 2 * STRIP), 160.0)
         val board = Area((width - size) / 2, (height - size) / 2, size, size)
-        val depth = minOf((long - size) / 2 - EDGE, maxOf(200.0, size * 0.32))
+        val depth = minOf((long - size) / 2 - EDGE, maxOf(250.0, size * 0.32))
         val length = short / 2 - MENU / 2 - EDGE // the menu sits between the two stations of a strip
         return if (width > height) {
             val left = board.x - EDGE - depth
@@ -87,9 +90,9 @@ object TableLayout {
 
     /** Uses the room the dice leave. Does not depend on how many dice there are, so nothing jumps during a turn. */
     private fun identityScale(shape: StationShape, w: Double, h: Double): Double {
-        fun diceRoom(across: Double) = USUAL_DICE * (minOf(across, BIGGEST_DIE) + EDGE)
+        fun diceRoom(across: Double) = USUAL_DICE * (minOf(across, GOOD_DIE) + EDGE)
         val scale = when (shape) {
-            StationShape.BLOCK -> minOf(w / IDENTITY_WIDTH, (h - BIGGEST_DIE - EDGE) / IDENTITY_HEIGHT)
+            StationShape.BLOCK -> minOf(w / IDENTITY_WIDTH, (h - GOOD_DIE - EDGE) / IDENTITY_HEIGHT)
             StationShape.ROW -> minOf(h / IDENTITY_HEIGHT, (w - diceRoom(h)) / IDENTITY_WIDTH)
             StationShape.COLUMN -> minOf(w / IDENTITY_WIDTH, (h - diceRoom(w)) / IDENTITY_HEIGHT)
         }
@@ -109,7 +112,7 @@ object TableLayout {
         val perLine = when (shape) {
             StationShape.ROW -> dice
             StationShape.COLUMN -> 1
-            StationShape.BLOCK -> if (dice <= USUAL_DICE) dice else (1..dice).maxBy(::size)
+            StationShape.BLOCK -> (dice downTo 1).maxBy(::size) // on a tie, fewer lines
         }
         return size(perLine) to perLine
     }

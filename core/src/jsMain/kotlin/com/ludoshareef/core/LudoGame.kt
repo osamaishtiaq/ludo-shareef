@@ -46,6 +46,14 @@ class LudoGame internal constructor(private val session: GameSession) {
         o
     }.toTypedArray()
 
+    /** Points of the safe squares that have a piece on them. */
+    fun coveredStars(): Array<dynamic> = BoardGeometry.coveredStars(session.state, turns).map {
+        val o = js("({})")
+        o.x = it.x
+        o.y = it.y
+        o
+    }.toTypedArray()
+
     /** Board point for one of [player]'s pieces, in squares. */
     fun point(player: Int, token: Int, position: Int): dynamic {
         val p = BoardGeometry.point(session.state.seats[player].color, token, position, turns)

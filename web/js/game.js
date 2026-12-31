@@ -219,6 +219,7 @@ export class GameView {
     this.isRollPhase = state.phase === 'ROLL';
     this.face = 'ready'; // so an old number is never taken for a new one
     this.current = state.current;
+    this.board.showStars(this.engine.coveredStars());
     this.refreshPlayers();
     this.showDice();
     if (state.isBotTurn) this.say(`${this.names[state.current]} is playing`);
@@ -235,6 +236,8 @@ export class GameView {
       const dice = document.createElement('div');
       dice.className = 'dice';
       station.append(identity, dice);
+      // While it is time to roll, a tap anywhere in the player's corner rolls the die.
+      station.addEventListener('click', () => station.querySelector('.roll:enabled') && this.answer?.({ roll: true }));
       station.corner = seat.corner;
       return station;
     });
@@ -282,7 +285,6 @@ export class GameView {
       roll.disabled = !canRoll;
       roll.setAttribute('aria-label', 'Roll');
       roll.append(image(`die_${this.face}`, ''));
-      roll.addEventListener('click', () => this.answer?.({ roll: true }));
       dice.push(roll);
     }
     this.stations.forEach((station, i) => {

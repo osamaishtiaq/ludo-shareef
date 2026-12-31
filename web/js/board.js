@@ -93,6 +93,20 @@ export class Board {
     }
   }
 
+  /** Stars around the pieces that stand on safe squares. */
+  showStars(points) {
+    this.element.querySelectorAll('.star').forEach((star) => star.remove());
+    for (const { x, y } of points) {
+      const star = document.createElement('img');
+      star.className = 'star';
+      star.src = 'assets/safe.svg';
+      star.alt = '';
+      star.style.left = percent(x);
+      star.style.top = percent(y);
+      this.element.append(star);
+    }
+  }
+
   /** @param {import('./types.js').Placement[]} placements */
   settle(placements) {
     this.placed = placements;
