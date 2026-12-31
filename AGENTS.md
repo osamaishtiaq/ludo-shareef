@@ -14,6 +14,7 @@ Everything runs on the client. There is no backend, and no network access at run
 | `docs/rules.md` | Rules of the game, with IDs (`R-…`). **The authority on gameplay.** |
 | `docs/architecture.md` | Module boundaries, data flow, adaptive layout. |
 | `docs/art-direction.md` | Visual language and asset pipeline. |
+| `docs/releasing.md` | Signed app and GitHub Pages. |
 | `docs/decisions/` | Why things are the way they are. |
 | `specs/NNN-name/` | One folder per change: `spec.md` → `plan.md` → `tasks.md`. |
 

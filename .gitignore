@@ -6,6 +6,7 @@ local.properties
 *.iml
 .DS_Store
 /web/engine/
+/dist/
 
 # Signing keys and credentials. This repository is public: never commit these.
 *.jks
