@@ -3,7 +3,10 @@ package com.ludoshareef.app
 import com.ludoshareef.core.Event
 import com.ludoshareef.core.PlayerColor
 
-/** Everything the game says while playing. Kept together so it can be translated in one place. */
+/**
+ * Everything the game says while playing. Kept together so it can be translated in one place.
+ * Sentences are for screen readers; [short] is what appears on the board.
+ */
 class Texts(private val names: List<String>) {
     private fun isYou(player: Int) = names[player] == YOU
     private fun whose(player: Int) = if (isYou(player)) "Your" else "${names[player]}'s"
@@ -11,6 +14,18 @@ class Texts(private val names: List<String>) {
     fun roll(player: Int) = "${whose(player)} turn. Roll the dice"
     fun playing(player: Int) = "${names[player]} is playing"
     fun pick(numbers: Int, die: Int) = if (numbers > 1) "Pick a number, then a piece" else "Pick a piece to move $die"
+
+    /** A word or two to flash on the board, or null when the picture says enough. */
+    fun short(event: Event): String? = when (event) {
+        is Event.TurnBurned -> "3 sixes: burned!"
+        is Event.Captured -> "Kill!"
+        is Event.GateOpened -> "Gate open"
+        is Event.ReachedHome -> "Home!"
+        is Event.NumbersLost -> "No move"
+        is Event.BonusRoll -> "+1 roll"
+        is Event.PlayerFinished -> listOf("1st!", "2nd!", "3rd!").getOrNull(event.place - 1)
+        else -> null
+    }
 
     /** What to announce for [event], or null when the animation says enough. */
     fun of(event: Event): String? = when (event) {

@@ -8,7 +8,8 @@ core (Kotlin Multiplatform)
   Engine        pure functions: (state, dice value | move) → new state + events
   GameSession   holds the state, supplies dice, saves and restores
   Bot           picks a move from the legal ones
-  BoardGeometry squares → board coordinates, including pieces sharing a square
+  BoardGeometry squares → board coordinates, including piles and shared squares
+  TableLayout, Seating   where the board and players go on any screen
       │ JVM                         │ JS (LudoGame facade)
       ▼                             ▼
 android (Compose + ViewModel)     web (ES modules, SVG + CSS)
@@ -30,15 +31,17 @@ each client multiplies by its square size. The board art is drawn on the same gr
 A piece's position is an integer relative to its owner: `-1` yard, `0..51` track (51 is the square past the
 gate, only reached on an extra lap), `52..56` home column, `57` home.
 
-## Adaptive layout
+## Game screen layout
 
-Both clients use one rule instead of device breakpoints: work out how big the board would be with the controls
-**below** it and with them **beside** it, and pick the bigger board. That handles portrait phones, landscape
-phones, nearly square inner foldable screens and tablets without special cases.
+`TableLayout` in `core` sizes the game screen for both clients, so its tests cover both.
 
-Android also reads the fold:
-- **Tabletop** (half open, horizontal hinge): board above the hinge, controls below.
-- **Book** (half open, or a hinge that hides pixels, vertical): board on one side, controls on the other.
+- **The board comes first.** It takes nearly the whole short side of the screen. Each player has a station beside
+  their own yard, in the strips left over on the long side. No text sits on the game screen.
+- **`Seating`** turns the board so the first person is at the bottom right. With two or more people, each station
+  turns to face that player's side of the table, unless the players switch that off.
+- **Folds.** Android passes in a half-open or separating hinge. The board then stays on one side of it, with all
+  stations upright on the other.
+- **Tapping.** `BoardGeometry.nearest` picks the playable piece, or landing spot, closest to a tap.
 
 ### Size matrix to look at after a UI change
 

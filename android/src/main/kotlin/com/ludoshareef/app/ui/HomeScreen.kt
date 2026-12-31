@@ -47,6 +47,8 @@ fun HomeScreen(
     onRules: () -> Unit,
     vibration: Boolean?,
     onVibration: (Boolean) -> Unit,
+    facePlayers: Boolean,
+    onFacePlayers: (Boolean) -> Unit,
 ) {
     var count by rememberSaveable { mutableIntStateOf(2) }
     var bots by rememberSaveable { mutableStateOf(listOf(false, true, true, true)) }
@@ -66,6 +68,9 @@ fun HomeScreen(
                     { bot -> bots = bots.mapIndexed { i, old -> if (i == color.ordinal) bot else old } },
                     Modifier.width(220.dp).semantics { contentDescription = Texts.color(color) },
                 )
+            }
+            if (SEATS.getValue(count).count { !bots[it.ordinal] } > 1) {
+                Option("Turn dice to face each player", facePlayers, onFacePlayers)
             }
             Heading("Bonus rolls")
             Option("For a kill", captureBonus) { captureBonus = it }

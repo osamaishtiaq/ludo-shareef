@@ -3,8 +3,18 @@ package com.ludoshareef.core
 /** A point on the 15 × 15 board, in squares, from the top left. */
 data class BoardPoint(val x: Double, val y: Double)
 
-/** Where to draw one piece. [scale] is 1 when it has the square to itself. */
-data class Placement(val player: Int, val token: Int, val x: Double, val y: Double, val scale: Double)
+/**
+ * Where to draw one piece. [scale] is 1 when it has the square to itself. [count] is the size of the pile for
+ * the piece on top of one, and 1 for every other piece.
+ */
+data class Placement(
+    val player: Int,
+    val token: Int,
+    val x: Double,
+    val y: Double,
+    val scale: Double,
+    val count: Int,
+)
 
 /** Maps positions to places on the board. The artwork in `art/build.mjs` uses the same grid. */
 object BoardGeometry {
@@ -33,13 +43,20 @@ object BoardGeometry {
     /** Unit vector from each colour's edge of the board towards the centre. */
     private val inward = listOf(1 to 0, 0 to 1, -1 to 0, 0 to -1)
 
-    fun point(color: PlayerColor, token: Int, position: Int): BoardPoint {
+    /** Centre of a square for one of [color]'s pieces, with the board turned clockwise by [turns] quarters. */
+    fun point(color: PlayerColor, token: Int, position: Int, turns: Int = 0): BoardPoint {
+        var point = unturned(color, token, position)
+        repeat(turns) { point = BoardPoint(SIZE - point.y, point.x) }
+        return point
+    }
+
+    private fun unturned(color: PlayerColor, token: Int, position: Int): BoardPoint {
         val (dx, dy) = inward[color.ordinal]
         return when {
             position == Track.YARD -> {
                 val (cx, cy) = yardCentres[color.ordinal]
                 val (ox, oy) = yardOffsets[token]
-                BoardPoint(cx + ox, cy + oy)
+                BoardPoint(cx + ox * YARD_SPREAD, cy + oy * YARD_SPREAD)
             }
             Track.isOnTrack(position) -> {
                 val (x, y) = trackCells[Track.square(color, position)]
@@ -53,38 +70,58 @@ object BoardGeometry {
         }
     }
 
-    /** Every piece, with pieces that share a square spread out so that all of them can be seen and picked. */
-    fun placements(state: GameState): List<Placement> {
+    /** Size of a piece that has its place to itself. Yards have room to spare, so pieces there are bigger. */
+    fun restScale(position: Int): Double = when (position) {
+        Track.YARD -> 1.3
+        Track.HOME -> 0.8
+        else -> 1.0
+    }
+
+    /**
+     * Every piece, lowest first. A colour's pieces on one square are piled up like real gotis; colours sharing a
+     * square stand side by side. Offsets are applied after turning the board, so piles always lean the same way.
+     */
+    fun placements(state: GameState, turns: Int = 0): List<Placement> {
         val pieces = state.positions.flatMapIndexed { player, tokens ->
             tokens.mapIndexed { token, position ->
-                Triple(player, token, point(state.seats[player].color, token, position))
+                Piece(player, token, position, point(state.seats[player].color, token, position, turns))
             }
         }
-        return pieces.groupBy { it.third }.values.flatMap { group ->
-            val spots = spread(group.size)
-            group.mapIndexed { i, (player, token, centre) ->
-                Placement(player, token, centre.x + spots[i].first, centre.y + spots[i].second, scaleFor(group.size))
+        return pieces.groupBy { it.at }.values.flatMap { square ->
+            val piles = square.groupBy { it.player }.values.toList()
+            piles.flatMapIndexed { i, pile ->
+                val (dx, dy) = spread(piles.size)[i]
+                val scale = restScale(pile.first().position) * shrink(piles.size)
+                pile.mapIndexed { level, piece ->
+                    val lift = (level - (pile.size - 1) / 2.0) * PILE_STEP * scale
+                    val count = if (level == pile.lastIndex) pile.size else 1
+                    Placement(piece.player, piece.token, piece.at.x + dx, piece.at.y + dy - lift, scale, count)
+                }
             }
         }.sortedWith(compareBy({ it.player }, { it.token }))
     }
 
-    private fun scaleFor(count: Int): Double = when {
-        count == 1 -> 1.0
-        count == 2 -> 0.74
-        count <= 4 -> 0.54
-        else -> 0.4
+    /** Index of the point nearest a tap at ([x], [y]), or null when none is within [REACH] squares. */
+    fun nearest(x: Double, y: Double, points: List<BoardPoint>): Int? {
+        fun distance(p: BoardPoint) = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)
+        return points.indices.minByOrNull { distance(points[it]) }?.takeIf { distance(points[it]) <= REACH * REACH }
     }
 
-    private fun spread(count: Int): List<Pair<Double, Double>> = when {
-        count == 1 -> listOf(0.0 to 0.0)
-        count == 2 -> listOf(-0.2 to -0.1, 0.2 to 0.1)
-        count <= 4 -> listOf(-0.22 to -0.22, 0.22 to -0.22, 0.22 to 0.22, -0.22 to 0.22)
-        else -> {
-            val perRow = if (count <= 9) 3 else 4
-            val gap = 0.9 / perRow
-            List(count) { i ->
-                ((i % perRow) - (perRow - 1) / 2.0) * gap to ((i / perRow) - (perRow - 1) / 2.0) * gap
-            }
-        }
+    private data class Piece(val player: Int, val token: Int, val position: Int, val at: BoardPoint)
+
+    private const val YARD_SPREAD = 0.95
+    private const val PILE_STEP = 0.22
+    private const val REACH = 1.5
+
+    private fun shrink(piles: Int): Double = when (piles) {
+        1 -> 1.0
+        2 -> 0.72
+        else -> 0.58
+    }
+
+    private fun spread(piles: Int): List<Pair<Double, Double>> = when (piles) {
+        1 -> listOf(0.0 to 0.0)
+        2 -> listOf(-0.25 to 0.0, 0.25 to 0.0)
+        else -> listOf(-0.25 to -0.25, 0.25 to -0.25, 0.25 to 0.25, -0.25 to 0.25)
     }
 }

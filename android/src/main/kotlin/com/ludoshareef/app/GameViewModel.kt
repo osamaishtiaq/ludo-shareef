@@ -23,6 +23,8 @@ data class PieceUi(
     val x: Double,
     val y: Double,
     val scale: Double,
+    /** Pieces in the pile this one is on top of, else 1. */
+    val count: Int = 1,
     val lifted: Boolean = false,
     /** True while the piece should travel to its position instead of appearing there. */
     val gliding: Boolean = false,
@@ -34,21 +36,32 @@ data class PlayerUi(
     val gateOpen: Boolean,
     val home: Int,
     val active: Boolean,
+    /** Which corner the player's yard is in, see [Seating]. */
+    val corner: Int,
+    val isBot: Boolean,
 )
 
 data class GameUi(
     val players: List<PlayerUi>,
     val pieces: List<PieceUi>,
+    /** Quarter turns applied to the board. */
+    val turns: Int,
+    /** For screen readers. */
     val status: String = "",
-    val loud: Boolean = false,
+    /** A word or two shown over the board for a moment. */
+    val flash: String? = null,
     val bank: List<Int> = emptyList(),
     val usable: Set<Int> = emptySet(),
     val selected: Int? = null,
     /** Pieces of the current player that can use the selected number. */
     val movable: Set<Int> = emptySet(),
     val current: Int = 0,
-    val landings: Set<BoardPoint> = emptySet(),
-    val dieFace: Int = 1,
+    /** Where each movable piece would land. */
+    val landings: Map<Int, BoardPoint> = emptyMap(),
+    /** True while the current player is still rolling, so the die is shown. */
+    val isRollPhase: Boolean = true,
+    /** Null until the die is rolled, so an old number is never taken for a new one. */
+    val dieFace: Int? = null,
     val rolling: Boolean = false,
     val canRoll: Boolean = false,
     /** Final order, once the game is over. */
@@ -70,6 +83,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val _vibration = MutableStateFlow(settings.vibration)
     val vibration: StateFlow<Boolean> = _vibration.asStateFlow()
 
+    private val _facePlayers = MutableStateFlow(settings.facePlayers)
+    val facePlayers: StateFlow<Boolean> = _facePlayers.asStateFlow()
+
     private val _haptics = MutableSharedFlow<Haptic>(extraBufferCapacity = 4)
 
     /** Vibrations to play now. Nothing is kept for later, so none are felt after coming back to the app. */
@@ -78,6 +94,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private lateinit var session: GameSession
     private lateinit var names: List<String>
     private lateinit var texts: Texts
+    private var turns = 0
     private var loop: Job? = null
     private var roll: CompletableDeferred<Unit>? = null
     private var pick: CompletableDeferred<Move>? = null
@@ -102,6 +119,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (on) _haptics.tryEmit(Haptic.SIX) // so the player feels what they turned on
     }
 
+    fun setFacePlayers(on: Boolean) {
+        settings.facePlayers = on
+        _facePlayers.value = on
+    }
+
     fun onRoll() { roll?.complete(Unit) }
 
     fun onSelect(die: Int) {
@@ -124,7 +146,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val people = seats.count { !it.isBot }
         names = seats.map { if (people == 1 && !it.isBot) Texts.YOU else Texts.color(it.color) }
         texts = Texts(names)
-        _ui.value = GameUi(players = players(), pieces = pieces())
+        turns = Seating.turns(seats)
+        _ui.value = GameUi(players = players(), pieces = pieces(), turns = turns)
         loop = viewModelScope.launch { run() }
     }
 
@@ -175,21 +198,22 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         edit { copy(usable = usable, status = texts.pick(usable.size, usable.max())) }
         offer(usable.max())
         val move = answer.await()
-        edit { copy(usable = emptySet(), selected = null, movable = emptySet(), landings = emptySet()) }
+        edit { copy(usable = emptySet(), selected = null, movable = emptySet(), landings = emptyMap()) }
         return move
     }
 
     private fun offer(die: Int) {
         val state = session.state
-        val moves = Engine.legalMoves(state).filter { it.die == die }
+        val moves = session.choices(die)
         val color = state.seats[state.current].color
         edit {
             copy(
                 selected = die,
                 movable = moves.map { it.token }.toSet(),
-                landings = moves.mapNotNull { move ->
-                    Engine.destination(state, move)?.let { BoardGeometry.point(color, move.token, it) }
-                }.toSet(),
+                landings = moves.associate { move ->
+                    val end = checkNotNull(Engine.destination(state, move))
+                    move.token to BoardGeometry.point(color, move.token, end, turns)
+                },
             )
         }
     }
@@ -201,18 +225,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         when (event) {
             is Event.Rolled -> {
                 rollTo(event)
-                edit { copy(bank = bank + event.value) }
+                edit { copy(bank = bank + event.value, isRollPhase = false) }
             }
-            is Event.TurnBurned -> edit { copy(bank = emptyList()) }
             is Event.Moved -> walk(event)
             is Event.Captured -> put(event.player, event.token, Track.YARD, lifted = false)
             is Event.GateOpened -> edit { copy(players = players()) }
             else -> Unit
         }
         val text = texts.of(event) ?: return
-        edit { copy(status = text, loud = true) }
-        delay(if (event is Event.NumbersLost) 750 else 1000)
-        edit { copy(loud = false) }
+        // A computer without a move is routine: leave the die in view for a beat and carry on.
+        val routine = event is Event.NumbersLost && session.state.seats[event.player].isBot
+        edit { copy(status = text, flash = if (routine) null else texts.short(event)) }
+        delay(if (event is Event.NumbersLost) 600 else 850)
+        edit { copy(flash = null) }
     }
 
     private suspend fun walk(event: Event.Moved) {
@@ -224,11 +249,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun put(player: Int, token: Int, position: Int, lifted: Boolean) {
-        val at = BoardGeometry.point(session.state.seats[player].color, token, position)
+        val at = BoardGeometry.point(session.state.seats[player].color, token, position, turns)
         edit {
             copy(pieces = pieces.map {
                 if (it.player != player || it.token != token) it
-                else it.copy(x = at.x, y = at.y, scale = 1.0, lifted = lifted, gliding = true)
+                else it.copy(x = at.x, y = at.y, scale = BoardGeometry.restScale(position), count = 1, lifted = lifted, gliding = true)
             })
         }
     }
@@ -262,6 +287,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 pieces = pieces(),
                 bank = state.bank,
                 current = state.current,
+                isRollPhase = state.phase == Phase.ROLL,
+                dieFace = null,
                 status = if (session.isBotTurn) texts.playing(state.current) else status,
             )
         }
@@ -275,11 +302,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 gateOpen = state.gateOpen(i),
                 home = state.positions[i].count { it == Track.HOME },
                 active = i == state.current && state.phase != Phase.OVER,
+                corner = Seating.corner(seat.color, turns),
+                isBot = seat.isBot,
             )
         }
     }
 
-    private fun pieces(): List<PieceUi> = BoardGeometry.placements(session.state).map {
-        PieceUi(it.player, it.token, session.state.seats[it.player].color, it.x, it.y, it.scale)
+    private fun pieces(): List<PieceUi> = BoardGeometry.placements(session.state, turns).map {
+        PieceUi(it.player, it.token, session.state.seats[it.player].color, it.x, it.y, it.scale, it.count)
     }
 }

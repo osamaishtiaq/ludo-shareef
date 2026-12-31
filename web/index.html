@@ -32,6 +32,7 @@
           </div>
         </fieldset>
         <div id="seats" class="seats"></div>
+        <label class="switch" id="face-row"><span>Turn dice to face each player</span><input type="checkbox" id="face" role="switch"></label>
         <fieldset class="options">
           <legend>Bonus rolls</legend>
           <label class="switch"><span>For a kill</span><input type="checkbox" name="capture" role="switch" checked></label>
@@ -44,18 +45,20 @@
   </main>
 
   <main id="game" class="game" hidden>
-    <header class="bar">
-      <button type="button" class="button quiet small" id="leave">Leave</button>
-      <button type="button" class="button quiet small" data-open="rules">Rules</button>
-    </header>
-    <ul id="players" class="players" aria-label="Players"></ul>
     <div id="board" class="board" role="group" aria-label="Ludo board"></div>
-    <section class="tray" aria-label="Dice">
-      <p id="status" class="status" role="status"></p>
-      <div id="bank" class="bank" role="group" aria-label="Numbers to play"></div>
-      <button type="button" id="roll" class="roll"><img src="assets/die_1.svg" alt=""><span>Roll</span></button>
-    </section>
+    <div id="stations"></div>
+    <button type="button" id="menu" class="menu" data-open="paused" aria-label="Menu"><img src="assets/menu.svg" alt=""></button>
+    <p id="status" class="unseen" role="status"></p>
   </main>
+
+  <dialog id="paused" aria-labelledby="paused-title">
+    <h2 id="paused-title">Menu</h2>
+    <form method="dialog" class="stack">
+      <button class="button primary">Keep playing</button>
+      <button class="button quiet" value="rules">How to play</button>
+      <button class="button quiet" value="leave">Leave game</button>
+    </form>
+  </dialog>
 
   <dialog id="rules" aria-labelledby="rules-title">
     <h2 id="rules-title">How to play</h2>

@@ -5,21 +5,25 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -34,6 +38,7 @@ import com.ludoshareef.app.PieceUi
 import com.ludoshareef.app.PlayerUi
 import com.ludoshareef.app.R
 import com.ludoshareef.app.Texts
+import com.ludoshareef.core.*
 
 class GameActions(
     val roll: () -> Unit,
@@ -43,77 +48,94 @@ class GameActions(
     val rules: () -> Unit,
 )
 
-/** [fold] is in dp from the top left of the window. */
+/** [fold] is in dp from the top left of the window. [facePlayers] only matters with two or more people. */
 @Composable
-fun GameScreen(ui: GameUi, fold: Fold?, actions: GameActions) {
+fun GameScreen(ui: GameUi, fold: Fold?, facePlayers: Boolean, actions: GameActions) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val left = insets.calculateLeftPadding(LocalLayoutDirection.current).value
     val top = insets.calculateTopPadding().value
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+
     BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
         val shift = if (fold?.isHorizontal == true) top else left
-        val layout = chooseLayout(
-            maxWidth.value, maxHeight.value,
+        val table = TableLayout.arrange(
+            maxWidth.value.toDouble(), maxHeight.value.toDouble(),
             fold?.let { it.copy(start = it.start - shift, end = it.end - shift) },
         )
-        val roomy = maxHeight >= 640.dp && (layout.isBeside || (layout.board >= 600 && maxHeight.value - layout.board >= 330))
-        val board: @Composable () -> Unit = { Board(ui, layout.board.dp, actions.pick) }
-        val bar: @Composable () -> Unit = {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                QuietButton("Leave", actions.leave)
-                QuietButton("Rules", actions.rules)
-            }
-        }
-        val gap = Arrangement.spacedBy(8.dp)
-        val besideHeight = maxOf(layout.board.dp, minOf(maxHeight, 380.dp))
+        // A half-folded device stands up, so everyone reads it the same way.
+        val turnToFace = facePlayers && !table.isSplit && ui.players.count { !it.isBot } > 1
+        fun angle(player: PlayerUi) = if (turnToFace) Seating.facing(player.corner) else 0
 
-        if (layout.isBeside) {
-            val split = layout.splitStart
-            Row(Modifier.fillMaxSize(), if (split == null) Arrangement.Center else Arrangement.Start, Alignment.CenterVertically) {
-                if (split == null) board() else Box(Modifier.width(split.dp), Alignment.Center) { board() }
-                Spacer(Modifier.width(12.dp + ((layout.splitEnd ?: 0f) - (split ?: 0f)).dp))
-                Column(Modifier.width(layout.panel.dp).height(besideHeight), gap) {
-                    bar()
-                    Players(ui.players, if (roomy) 1 else 2, roomy)
-                    Spacer(Modifier.weight(1f))
-                    Tray(ui, actions)
-                }
-            }
-        } else if (layout.splitStart != null) {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().height(layout.splitStart.dp), Alignment.Center) { board() }
-                Spacer(Modifier.height((layout.splitEnd!! - layout.splitStart).dp))
-                Column(Modifier.weight(1f).padding(12.dp), gap) {
-                    bar()
-                    Players(ui.players, 2, roomy = false)
-                    Spacer(Modifier.weight(1f))
-                    Tray(ui, actions)
-                }
-            }
-        } else {
-            Column(Modifier.fillMaxSize().wrapContentWidth().width(layout.board.dp), gap) {
-                bar()
-                Spacer(Modifier.weight(1f))
-                Players(ui.players, 2, roomy)
-                board()
-                Tray(ui, actions)
-                Spacer(Modifier.weight(1f))
-            }
+        Box(Modifier.place(table.board)) {
+            val yard = ui.players.firstOrNull { it.active }?.corner
+            Board(ui, table.board.width.dp, yard, actions.pick)
+            ui.flash?.let { Flash(it, angle(ui.players[ui.current]), Modifier.align(Alignment.Center)) }
         }
+        for (player in ui.players) key(player.color) {
+            Station(ui, player, table.stations[player.corner], angle(player), actions)
+        }
+        Image(
+            painterResource(R.drawable.menu), "Menu",
+            Modifier
+                .place(table.menu)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button) { menuOpen = true }
+                .padding(8.dp),
+        )
+        // The sentences the screen no longer shows are still read aloud.
+        Spacer(Modifier.size(1.dp).semantics { contentDescription = ui.status; liveRegion = LiveRegionMode.Polite })
+    }
+    if (menuOpen) CreamDialog("Menu", { menuOpen = false }) {
+        EnamelButton("Keep playing", { menuOpen = false }, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        QuietButton("How to play", { menuOpen = false; actions.rules() }, Modifier.fillMaxWidth(), Palette.Ink)
+        Spacer(Modifier.height(10.dp))
+        QuietButton("Leave game", { menuOpen = false; actions.leave() }, Modifier.fillMaxWidth(), Palette.Ink)
     }
 }
 
-// ---- board. The art is 15 squares plus a frame of 0.6 squares on each side.
+private fun Modifier.place(area: Area) = offset(area.x.dp, area.y.dp).size(area.width.dp, area.height.dp)
 
-private const val FRAME = 0.6f
+// ---- board. The art is 15 squares plus a frame of 0.3 squares on each side.
+
+private const val FRAME = 0.3f
 private const val FULL = 15 + 2 * FRAME
 
+/** The drawn disc fills 85% of its picture, so this makes a piece about as wide as its square. */
+private const val PIECE = 1.2f
+
 @Composable
-private fun Board(ui: GameUi, size: Dp, onPick: (Int) -> Unit) {
+private fun Board(ui: GameUi, size: Dp, activeCorner: Int?, onPick: (Int) -> Unit) {
     val square = size / FULL
-    Box(Modifier.size(size)) {
-        Image(painterResource(R.drawable.board), null, Modifier.fillMaxSize())
-        for (spot in ui.landings) {
-            val across = square * 0.72f
+    val now by rememberUpdatedState(ui)
+    Box(
+        Modifier.size(size).pointerInput(Unit) {
+            // Small squares and big fingers: a tap goes to the nearest playable piece, or to where it would land.
+            detectTapGestures { tap ->
+                val unit = this.size.width / FULL
+                val pieces = now.pieces.filter { it.player == now.current && it.token in now.movable }
+                val targets = pieces.map { it.token to BoardPoint(it.x, it.y) } + now.landings.toList()
+                BoardGeometry
+                    .nearest((tap.x / unit - FRAME).toDouble(), (tap.y / unit - FRAME).toDouble(), targets.map { it.second })
+                    ?.let { onPick(targets[it].first) }
+            }
+        },
+    ) {
+        Image(painterResource(R.drawable.board), null, Modifier.fillMaxSize().rotate(90f * ui.turns))
+        activeCorner?.let { corner ->
+            val x = if (corner == 0 || corner == 3) 0 else 9
+            val y = if (corner < 2) 0 else 9
+            Spacer(
+                Modifier
+                    .offset(square * (FRAME + x), square * (FRAME + y))
+                    .size(square * 6)
+                    .border(square * 0.12f, Palette.Ink)
+                    .padding(square * 0.12f)
+                    .border(square * 0.2f, Palette.Cream),
+            )
+        }
+        for (spot in ui.landings.values.distinct()) {
+            val across = square * 0.8f
             Spacer(
                 Modifier
                     .offset(square * (FRAME + spot.x.toFloat()) - across / 2, square * (FRAME + spot.y.toFloat()) - across / 2)
@@ -134,133 +156,176 @@ private fun Board(ui: GameUi, size: Dp, onPick: (Int) -> Unit) {
 private fun Piece(piece: PieceUi, square: Dp, movable: Boolean, onPick: () -> Unit) {
     val travel = if (piece.gliding) tween<Offset>(140, easing = LinearEasing) else snap()
     val place by animateOffsetAsState(Offset(piece.x.toFloat(), piece.y.toFloat()), travel, label = "place")
-    val scale by animateFloatAsState(if (piece.lifted) 1.15f else piece.scale.toFloat(), label = "scale")
+    val rest by animateFloatAsState(piece.scale.toFloat() * if (piece.lifted) 1.2f else 1f, label = "scale")
     val pulse = if (movable) {
         rememberInfiniteTransition(label = "ready")
-            .animateFloat(0f, 1f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "ready")
+            .animateFloat(0f, 1f, infiniteRepeatable(tween(450), RepeatMode.Reverse), label = "ready")
     } else null
     val unit = with(LocalDensity.current) { square.toPx() }
     Box(
         Modifier
             .zIndex(if (piece.lifted) 3f else if (movable) 2f else 1f)
-            .size(square)
+            .size(square * PIECE)
             .graphicsLayer {
-                translationX = (FRAME + place.x - 0.5f) * unit
-                translationY = (FRAME + place.y - 0.5f - if (piece.lifted) 0.12f else 0f) * unit
+                translationX = (FRAME + place.x - PIECE / 2) * unit
+                translationY = (FRAME + place.y - PIECE / 2 - if (piece.lifted) 0.15f else 0f) * unit
+                val scale = rest * (1f + 0.1f * (pulse?.value ?: 0f))
                 scaleX = scale
                 scaleY = scale
             }
             .drawWithContent {
-                drawContent()
-                pulse?.let {
-                    val radius = size.minDimension * (0.58f + 0.07f * it.value)
-                    val centre = center.copy(y = size.height * 0.47f)
-                    drawCircle(Palette.Cream, radius + 2.dp.toPx(), centre, style = Stroke(2.dp.toPx()))
-                    drawCircle(Palette.Ink, radius, centre, style = Stroke(3.dp.toPx()))
+                if (pulse != null) {
+                    val centre = center.copy(y = size.height * 0.5f)
+                    drawCircle(Palette.Ink, size.minDimension * 0.6f, centre)
+                    drawCircle(Palette.Cream, size.minDimension * 0.55f, centre)
                 }
+                drawContent()
             }
-            .then(
-                if (movable) Modifier.clickable(null, null, role = Role.Button, onClick = onPick) else Modifier,
-            )
-            .semantics { contentDescription = "${Texts.color(piece.color)} piece ${piece.token + 1}" },
-    ) { Image(painterResource(piece.color.piece), null, Modifier.fillMaxSize()) }
-}
-
-// ---- players
-
-@Composable
-private fun Players(players: List<PlayerUi>, columns: Int, roomy: Boolean) =
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (row in players.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (player in row) PlayerCard(player, roomy, Modifier.weight(1f))
-            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            .semantics {
+                contentDescription = "${Texts.color(piece.color)} piece ${piece.token + 1}"
+                if (movable) {
+                    role = Role.Button
+                    onClick { onPick(); true }
+                }
+            },
+    ) {
+        Image(painterResource(piece.color.piece), null, Modifier.fillMaxSize())
+        if (piece.count > 1) {
+            // How many pieces are in this pile: two or more are safe.
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(square * 0.17f, square * -0.17f)
+                    .size(square * 0.62f)
+                    .background(Palette.Cream, CircleShape)
+                    .padding(1.5.dp)
+                    .background(Palette.Ink, CircleShape),
+                Alignment.Center,
+            ) {
+                val size = with(LocalDensity.current) { (square * 0.44f).toSp() }
+                Text("${piece.count}", color = Palette.Cream, fontSize = size, lineHeight = size, fontWeight = FontWeight.ExtraBold)
+            }
         }
     }
+}
+
+/** A word or two over the middle of the board, turned to the player it is about. */
+@Composable
+private fun Flash(text: String, angle: Int, modifier: Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    Text(
+        text,
+        modifier
+            .zIndex(4f)
+            .rotate(angle.toFloat())
+            .background(Palette.Ink, shape)
+            .border(3.dp, Palette.Marigold, shape)
+            .padding(horizontal = 22.dp, vertical = 10.dp)
+            .clearAndSetSemantics { },
+        Palette.Cream, fontSize = 26.sp, fontWeight = FontWeight.Black, lineHeight = 32.sp, maxLines = 1,
+    )
+}
+
+// ---- stations: one beside each yard, holding that player's score and, on their turn, the dice
 
 @Composable
-private fun PlayerCard(player: PlayerUi, roomy: Boolean, modifier: Modifier) {
-    val shape = RoundedCornerShape(10.dp)
-    Row(
-        modifier
-            .background(if (player.active) Palette.Ink else Palette.Panel, shape)
-            .border(2.dp, if (player.active) Palette.Marigold else Color.Transparent, shape)
-            .padding(horizontal = if (roomy) 12.dp else 8.dp, vertical = if (roomy) 10.dp else 5.dp)
-            .semantics(mergeDescendants = true) { selected = player.active },
-        Arrangement.spacedBy(if (roomy) 12.dp else 8.dp),
-        Alignment.CenterVertically,
-    ) {
-        Image(painterResource(player.color.piece), null, Modifier.size(if (roomy) 40.dp else 28.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(player.name, Modifier.weight(1f), Palette.Cream, fontSize = if (roomy) 17.sp else 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Row(
-                    Modifier.clearAndSetSemantics { contentDescription = "${player.home} of 4 home" },
-                    Arrangement.spacedBy(3.dp),
-                ) {
-                    repeat(4) {
-                        val filled = it < player.home
-                        Spacer(
-                            Modifier.size(if (roomy) 12.dp else 8.dp)
-                                .background(if (filled) Palette.Marigold else Color.Transparent, CircleShape)
-                                .border(1.5.dp, if (filled) Palette.Marigold else Palette.Sand, CircleShape),
-                        )
+private fun Station(ui: GameUi, player: PlayerUi, area: Area, angle: Int, actions: GameActions) {
+    val sideways = angle % 180 != 0
+    val width = if (sideways) area.height else area.width
+    val height = if (sideways) area.width else area.height
+    val dice = if (player.active) ui.bank.size + (if (ui.isRollPhase) 1 else 0) else 0
+    val layout = TableLayout.station(width, height, dice)
+
+    Box(Modifier.place(area), Alignment.Center) {
+        Box(Modifier.requiredSize(width.dp, height.dp).rotate(angle.toFloat()), Alignment.Center) {
+            val gap = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+            val stack = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+            val content: @Composable () -> Unit = {
+                Identity(player)
+                if (player.active) {
+                    if (layout.shape == StationShape.COLUMN) {
+                        Column(verticalArrangement = stack) { Dice(ui, layout.die.dp, actions) }
+                    } else {
+                        Row(horizontalArrangement = gap) { Dice(ui, layout.die.dp, actions) }
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(if (player.gateOpen) R.drawable.gate_open else R.drawable.gate_locked), null, Modifier.size(if (roomy) 18.dp else 14.dp))
-                Text(
-                    if (player.gateOpen) "Gate open" else "No kill yet", Modifier.padding(start = 4.dp),
-                    Palette.Sand, fontSize = if (roomy) 14.sp else 12.sp, lineHeight = 16.sp, maxLines = 1,
-                )
+            if (layout.shape == StationShape.ROW) {
+                Row(horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) { content() }
+            } else {
+                Column(verticalArrangement = stack, horizontalAlignment = Alignment.CenterHorizontally) { content() }
             }
         }
     }
 }
 
-// ---- dice
-
+/** The player's piece, a lock until their first kill, and a dot for each piece at home. */
 @Composable
-private fun Tray(ui: GameUi, actions: GameActions) = Row(
-    Modifier.fillMaxWidth().background(Palette.Panel, RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
-    Arrangement.spacedBy(12.dp),
+private fun Identity(player: PlayerUi) = Column(
+    Modifier
+        .size(TableLayout.IDENTITY.dp)
+        .clearAndSetSemantics {
+            contentDescription = "${player.name}, ${if (player.gateOpen) "gate open" else "no kill yet"}, ${player.home} of 4 home"
+            selected = player.active
+        },
+    Arrangement.SpaceBetween,
+    Alignment.CenterHorizontally,
 ) {
-    Column(Modifier.weight(1f)) {
-        Box(Modifier.heightIn(min = 40.dp).semantics { liveRegion = LiveRegionMode.Polite }, Alignment.CenterStart) {
-            Text(ui.status, color = if (ui.loud) Palette.Marigold else Palette.Cream, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp)
-        }
-        Row(Modifier.height(48.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-            val chosen = ui.bank.indexOf(ui.selected ?: 0) // with two equal numbers, only one is about to be spent
-            ui.bank.forEachIndexed { i, value ->
-                val shape = RoundedCornerShape(10.dp)
-                Image(
-                    painterResource(dieArt(value)), "Use $value",
-                    Modifier
-                        .size(46.dp)
-                        .clip(shape)
-                        .selectable(i == chosen, enabled = value in ui.usable, role = Role.RadioButton) { actions.select(value) }
-                        .background(if (i == chosen) Palette.Marigold else Color.Transparent)
-                        .border(2.dp, if (i == chosen) Palette.Ink else Color.Transparent, shape)
-                        .padding(4.dp),
-                )
-            }
+    Box(Modifier.size(40.dp)) {
+        Image(painterResource(player.color.piece), null, Modifier.fillMaxSize())
+        Image(
+            painterResource(if (player.gateOpen) R.drawable.gate_open else R.drawable.gate_locked), null,
+            Modifier.align(Alignment.BottomEnd).offset(8.dp, 3.dp).size(21.dp).background(Palette.Ink, CircleShape).padding(3.dp),
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        repeat(4) {
+            val filled = it < player.home
+            Spacer(
+                Modifier.size(8.dp)
+                    .background(if (filled) Palette.Marigold else Color.Transparent, CircleShape)
+                    .border(1.5.dp, if (filled) Palette.Marigold else Palette.Sand, CircleShape),
+            )
         }
     }
+}
+
+@Composable
+private fun Dice(ui: GameUi, size: Dp, actions: GameActions) {
+    val shape = RoundedCornerShape(size / 5)
+    val chosen = ui.bank.indexOf(ui.selected ?: 0) // with two equal numbers, only one is about to be spent
+    ui.bank.forEachIndexed { i, value ->
+        Image(
+            painterResource(dieArt(value)), "Use $value",
+            Modifier
+                .size(size)
+                .clip(shape)
+                .selectable(i == chosen, enabled = value in ui.usable, role = Role.RadioButton) { actions.select(value) }
+                .background(if (i == chosen) Palette.Magenta else Color.Transparent)
+                .padding(size / 14),
+        )
+    }
+    if (!ui.isRollPhase) return
     val spin by animateFloatAsState(if (ui.rolling) 360f else 0f, if (ui.rolling) tween(420, easing = LinearEasing) else snap(), label = "spin")
-    val shape = RoundedCornerShape(14.dp)
-    Column(
+    val beckon = if (ui.canRoll) {
+        rememberInfiniteTransition(label = "roll")
+            .animateFloat(0f, 1f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "roll")
+    } else null
+    Image(
+        painterResource(dieArt(ui.dieFace)), "Roll",
         Modifier
-            .width(84.dp)
+            .size(size)
             .clip(shape)
             .clickable(ui.canRoll, role = Role.Button, onClick = actions.roll)
             .background(if (ui.canRoll) Palette.Magenta else Color.Transparent)
-            .border(2.dp, if (ui.canRoll) Palette.Ink else Palette.Line, shape)
-            .padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Image(painterResource(dieArt(ui.dieFace)), null, Modifier.size(56.dp).graphicsLayer { rotationZ = spin })
-        Text(if (ui.canRoll) "Roll" else "", color = Palette.Cream, fontWeight = FontWeight.Bold, lineHeight = 20.sp)
-    }
+            .padding(size / 14)
+            .graphicsLayer {
+                rotationZ = spin
+                val scale = 1f - 0.1f * (beckon?.value ?: 0f)
+                scaleX = scale
+                scaleY = scale
+            },
+    )
 }
 
 @Composable

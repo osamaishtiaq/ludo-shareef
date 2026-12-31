@@ -1,5 +1,7 @@
 /** Runs one game: asks the engine, plays back its events, and waits for the player. */
+import { facing } from '../engine/ludo-core.mjs';
 import { Board } from './board.js';
+import { layOut } from './layout.js';
 
 const $ = (id) => document.getElementById(id);
 const title = (word) => word[0].toUpperCase() + word.slice(1);
@@ -7,15 +9,18 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** `?speed=5` plays five times faster, for testing. */
 const speed = Math.max(0.1, Number(new URLSearchParams(location.search).get('speed')) || 1);
 const HOME = 57;
+/** Loaded up front, so a die is never blank while its picture arrives. */
+const faces = ['ready', 1, 2, 3, 4, 5, 6].map((face) => image(`die_${face}`, ''));
 
 export class GameView {
-  /** @param {{onSave: (save: string|null) => void, onOver: (names: {name: string, color: string}[]) => void}} hooks */
+  /** @param {{onSave: (save: string|null) => void, facePlayers: () => boolean, onOver: (names: {name: string, color: string}[]) => void}} hooks */
   constructor(hooks) {
     this.hooks = hooks;
     this.board = new Board($('board'));
+    this.faces = faces;
     this.run = 0; // changes when a game starts or stops, so old loops end
-    this.board.onPick = (_, token) => this.answer?.({ token });
-    $('roll').addEventListener('click', () => this.answer?.({ roll: true }));
+    this.board.onPick = (token) => this.answer?.({ token });
+    new ResizeObserver(() => this.arrange()).observe($('game'));
   }
 
   start(engine) {
@@ -23,9 +28,11 @@ export class GameView {
     const state = engine.state();
     const people = state.seats.filter((s) => !s.isBot).length;
     this.names = state.seats.map((s) => (people === 1 && !s.isBot ? 'You' : title(s.color)));
-    this.board.setUp(state.seats);
+    this.facePlayers = people > 1 && this.hooks.facePlayers();
+    this.board.setUp(state.seats, state.turns);
     this.board.settle(engine.placements());
-    this.showDie(1);
+    this.face = 'ready';
+    this.setUpStations(state.seats);
     this.refresh();
     this.loop(++this.run);
   }
@@ -34,6 +41,7 @@ export class GameView {
     this.run++;
     this.answer = null;
     this.board.withdraw();
+    document.querySelector('.flash')?.remove();
   }
 
   async loop(run) {
@@ -78,9 +86,10 @@ export class GameView {
 
   async askForRoll(state) {
     this.say(state.bank.length ? 'Six! Roll again' : `${this.whose(state.current)} turn. Roll the dice`);
-    $('roll').disabled = false;
+    this.showDice({ canRoll: true });
+    this.stations[state.current].querySelector('.roll').focus({ preventScroll: true });
     await this.ask((a) => a.roll);
-    $('roll').disabled = true;
+    this.showDice();
   }
 
   async askForMove(state) {
@@ -89,8 +98,8 @@ export class GameView {
     let die = Math.max(...usable);
     this.say(usable.length > 1 ? 'Pick a number, then a piece' : `Pick a piece to move ${die}`);
     const offer = () => {
-      const now = moves.filter((m) => m.die === die);
-      this.showBank(state.bank, usable, die, (value) => { die = value; offer(); });
+      const now = this.engine.choices(die);
+      this.showDice({ usable, selected: die, onSelect: (value) => { die = value; offer(); } });
       this.board.offer(
         state.current,
         now.map((m) => m.token),
@@ -98,6 +107,7 @@ export class GameView {
       );
     };
     offer();
+    document.querySelector('.piece.movable').focus({ preventScroll: true });
     const answer = await this.ask((a) => moves.some((m) => m.token === a.token && m.die === die));
     this.board.withdraw();
     return { token: answer?.token, die };
@@ -125,11 +135,11 @@ export class GameView {
         case 'rolled':
           await this.rollTo(e.value);
           this.bank = [...(this.bank ?? []), e.value];
-          this.showBank(this.bank, [], null);
+          this.isRollPhase = false;
+          this.showDice();
           break;
         case 'turnBurned':
-          this.bank = [];
-          await this.announce(`Three sixes! ${you ? 'Your' : `${who}'s`} turn is burned`);
+          await this.announce(`Three sixes! ${you ? 'Your' : `${who}'s`} turn is burned`, '3 sixes: burned!');
           break;
         case 'moved':
           await this.walk(e);
@@ -137,26 +147,31 @@ export class GameView {
         case 'captured': {
           const p = this.engine.point(e.player, e.token, -1);
           this.board.glide(e.player, e.token, true);
-          this.board.place(e.player, e.token, p.x, p.y);
-          await this.announce(this.names[e.by] === 'You' ? `You captured ${who}!` : `${this.names[e.by]} captured ${you ? 'your piece' : who}!`);
+          this.board.place(e.player, e.token, p.x, p.y, p.scale);
+          await this.announce(this.names[e.by] === 'You' ? `You captured ${who}!` : `${this.names[e.by]} captured ${you ? 'your piece' : who}!`, 'Kill!');
           this.board.glide(e.player, e.token, false);
           break;
         }
         case 'gateOpened':
           this.refreshPlayers();
-          await this.announce(`${you ? 'Your' : `${who}'s`} gate is open`);
+          await this.announce(`${you ? 'Your' : `${who}'s`} gate is open`, 'Gate open');
           break;
         case 'reachedHome':
-          await this.announce(`${you ? 'Your' : `${who}'s`} piece is home`);
+          await this.announce(`${you ? 'Your' : `${who}'s`} piece is home`, 'Home!');
           break;
         case 'numbersLost':
-          await this.announce(`No move for ${e.values.join(' and ')}`, 750);
+          // A computer without a move is routine: leave the die in view for a beat and carry on.
+          await this.announce(
+            `No move for ${e.values.join(' and ')}`,
+            this.engine.state().seats[e.player].isBot ? null : 'No move',
+            600,
+          );
           break;
         case 'bonusRoll':
-          await this.announce(`Bonus roll for ${you ? 'you' : who}`);
+          await this.announce(`Bonus roll for ${you ? 'you' : who}`, '+1 roll');
           break;
         case 'playerFinished':
-          await this.announce(`${who} finished in place ${e.place}`);
+          await this.announce(`${who} finished in place ${e.place}`, ['1st!', '2nd!', '3rd!'][e.place - 1]);
           break;
       }
     }
@@ -167,7 +182,7 @@ export class GameView {
     this.board.lift(player, token, true);
     for (const position of path) {
       const p = this.engine.point(player, token, position);
-      this.board.place(player, token, p.x, p.y, position === HOME ? 0.62 : 1);
+      this.board.place(player, token, p.x, p.y, p.scale);
       await this.wait(150);
     }
     this.board.lift(player, token, false);
@@ -176,14 +191,14 @@ export class GameView {
 
   async rollTo(value) {
     if (!calm.matches) {
-      $('roll').classList.add('rolling');
+      this.showDice({ rolling: true });
       for (let i = 0; i < 7; i++) {
-        this.showDie(1 + ((value + i * 2 + 1) % 6));
+        this.showFace(1 + ((value + i * 2 + 1) % 6));
         await this.wait(60);
       }
-      $('roll').classList.remove('rolling');
     }
-    this.showDie(value);
+    this.showDice();
+    this.showFace(value);
     await this.wait(300);
   }
 
@@ -192,39 +207,51 @@ export class GameView {
   refresh() {
     const state = this.engine.state();
     this.bank = [...state.bank];
-    this.showBank(state.bank, [], null);
+    this.isRollPhase = state.phase === 'ROLL';
+    this.face = 'ready'; // so an old number is never taken for a new one
+    this.current = state.current;
     this.refreshPlayers();
-    $('roll').disabled = true;
+    this.showDice();
     if (state.isBotTurn) this.say(`${this.names[state.current]} is playing`);
+  }
+
+  /** One station beside each yard: who it is, how they are doing, and their dice on their turn. */
+  setUpStations(seats) {
+    this.stations = seats.map((seat) => {
+      const station = document.createElement('section');
+      station.className = 'station';
+      const identity = document.createElement('div');
+      identity.className = 'identity';
+      identity.setAttribute('role', 'img');
+      const dice = document.createElement('div');
+      dice.className = 'dice';
+      station.append(identity, dice);
+      station.corner = seat.corner;
+      return station;
+    });
+    $('stations').replaceChildren(...this.stations);
   }
 
   refreshPlayers() {
     const state = this.engine.state();
-    $('players').replaceChildren(...state.seats.map((seat, i) => {
-      const item = document.createElement('li');
-      item.className = `player ${seat.color}`;
-      const active = i === state.current && state.phase !== 'OVER';
-      if (active) item.setAttribute('aria-current', 'true');
+    state.seats.forEach((seat, i) => {
       const open = state.captures[i] > 0;
       const home = state.positions[i].filter((p) => p === HOME).length;
-      const name = document.createElement('strong');
-      name.textContent = this.names[i];
+      const identity = this.stations[i].querySelector('.identity');
+      identity.setAttribute('aria-label', `${this.names[i]}, ${open ? 'gate open' : 'no kill yet'}, ${home} of 4 home`);
+      const lock = image(open ? 'gate_open' : 'gate_locked', '');
+      lock.className = 'lock';
       const pips = document.createElement('span');
       pips.className = 'pips';
-      pips.setAttribute('role', 'img');
-      pips.setAttribute('aria-label', `${home} of 4 home`);
       for (let k = 0; k < 4; k++) pips.append(Object.assign(document.createElement('b'), { className: k < home ? 'in' : '' }));
-      const detail = document.createElement('span');
-      detail.className = 'detail';
-      detail.append(image(open ? 'gate_open' : 'gate_locked', ''), open ? 'Gate open' : 'No kill yet');
-      item.append(image(`piece_${seat.color}`, ''), name, pips, detail);
-      return item;
-    }));
+      identity.replaceChildren(image(`piece_${seat.color}`, ''), lock, pips);
+    });
   }
 
-  showBank(bank, usable, selected, onSelect) {
-    const chosen = bank.indexOf(selected); // with two equal numbers, only one is about to be spent
-    $('bank').replaceChildren(...bank.map((value, i) => {
+  /** Dice for the current player only: the banked numbers, and the die while they are still rolling. */
+  showDice({ canRoll = false, rolling = false, usable = [], selected = null, onSelect } = {}) {
+    const chosen = this.bank.indexOf(selected); // with two equal numbers, only one is about to be spent
+    const dice = this.bank.map((value, i) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'number';
@@ -233,22 +260,61 @@ export class GameView {
       button.append(image(`die_${value}`, `Use ${value}`));
       button.addEventListener('click', () => onSelect?.(value));
       return button;
-    }));
+    });
+    if (this.isRollPhase) {
+      const roll = document.createElement('button');
+      roll.type = 'button';
+      roll.className = rolling ? 'roll rolling' : 'roll';
+      roll.disabled = !canRoll;
+      roll.setAttribute('aria-label', 'Roll');
+      roll.append(image(`die_${this.face}`, ''));
+      roll.addEventListener('click', () => this.answer?.({ roll: true }));
+      dice.push(roll);
+    }
+    this.stations.forEach((station, i) => {
+      station.toggleAttribute('data-active', i === this.current);
+      station.querySelector('.dice').replaceChildren(...(i === this.current ? dice : []));
+    });
+    this.board.showTurn(this.stations[this.current].corner);
+    this.arrange();
   }
 
-  showDie(value) {
-    $('roll').querySelector('img').src = `assets/die_${value}.svg`;
+  showFace(value) {
+    this.face = value;
+    const die = document.querySelector('.roll img');
+    if (die) die.src = `assets/die_${value}.svg`;
+  }
+
+  arrange() {
+    if (!this.stations) return;
+    layOut($('game'), {
+      board: $('board'),
+      menu: $('menu'),
+      stations: this.stations.map((element) => ({
+        element, corner: element.corner, dice: element.querySelector('.dice').childElementCount,
+      })),
+    }, this.facePlayers);
   }
 
   say(text) {
     $('status').textContent = text;
   }
 
-  async announce(text, time = 1000) {
-    this.say(text);
-    $('status').classList.add('loud');
+  /** `sentence` is for screen readers; `flash` is a word or two shown over the board. */
+  async announce(sentence, flash, time = 850) {
+    this.say(sentence);
+    let box = null;
+    if (flash) {
+      box = document.createElement('p');
+      box.className = 'flash';
+      box.setAttribute('aria-hidden', 'true');
+      box.textContent = flash;
+      const angle = this.facePlayers ? facing(this.stations[this.current].corner) : 0;
+      box.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+      $('board').append(box);
+    }
     await this.wait(time);
-    $('status').classList.remove('loud');
+    box?.remove();
   }
 
   whose(player) {

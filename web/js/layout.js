@@ -1,28 +1,39 @@
+/** Applies the shared layout (core TableLayout) to the page. The arithmetic and its tests live in core. */
+import { arrange, facing, stationLayout } from '../engine/ludo-core.mjs';
+
+const put = (element, area, angle = 0) => {
+  const sideways = angle % 180 !== 0;
+  const width = sideways ? area.height : area.width;
+  const height = sideways ? area.width : area.height;
+  Object.assign(element.style, {
+    left: `${area.x + area.width / 2 - width / 2}px`,
+    top: `${area.y + area.height / 2 - height / 2}px`,
+    width: `${width}px`,
+    height: `${height}px`,
+    transform: angle ? `rotate(${angle}deg)` : '',
+  });
+  return { width, height };
+};
+
 /**
- * Picks the arrangement that gives the bigger board: controls below it, or beside it.
- * Same idea as android/.../ui/GameLayout.kt; see docs/architecture.md.
+ * @param {HTMLElement} game
+ * @param {{board: HTMLElement, menu: HTMLElement, stations: {element: HTMLElement, corner: number, dice: number}[]}} parts
+ * @param {boolean} facePlayers turn each station towards its player
  */
-const BELOW_CONTROLS = 262;
-const GAP = 12;
-
-export function arrange(width, height) {
-  const panel = Math.min(340, Math.max(300, width * 0.28));
-  const below = Math.min(width - 2 * GAP, height - BELOW_CONTROLS);
-  const beside = Math.min(width - panel - 3 * GAP, height - 2 * GAP);
-  const isBeside = beside > below;
-  return { isBeside, panel, board: Math.max(200, Math.floor(isBeside ? beside : below)) };
-}
-
-export function keepArranged(element) {
-  const update = () => {
-    const box = element.getBoundingClientRect();
-    if (!box.width) return;
-    const { isBeside, panel, board } = arrange(box.width, box.height);
-    element.classList.toggle('beside', isBeside);
-    element.classList.toggle('tall', isBeside && box.height >= 640);
-    element.classList.toggle('roomy', (isBeside && box.height >= 640) || (!isBeside && board >= 600 && box.height - board >= 330));
-    element.style.setProperty('--board', `${board}px`);
-    element.style.setProperty('--panel-width', `${panel}px`);
-  };
-  new ResizeObserver(update).observe(element);
+export function layOut(game, { board, menu, stations }, facePlayers) {
+  const box = game.getBoundingClientRect();
+  if (!box.width) return;
+  const inner = getComputedStyle(game);
+  const [top, right, bottom, left] = ['Top', 'Right', 'Bottom', 'Left'].map((side) => parseFloat(inner[`padding${side}`]));
+  const table = arrange(box.width - left - right, box.height - top - bottom);
+  const shifted = (area) => ({ ...area, x: area.x + left, y: area.y + top });
+  put(board, shifted(table.board));
+  board.style.setProperty('--square', `${table.board.width / 15.6}px`);
+  put(menu, shifted(table.menu));
+  for (const { element, corner, dice } of stations) {
+    const size = put(element, shifted(table.stations[corner]), facePlayers ? facing(corner) : 0);
+    const { shape, die } = stationLayout(size.width, size.height, dice);
+    element.dataset.shape = shape;
+    element.style.setProperty('--die', `${die}px`);
+  }
 }

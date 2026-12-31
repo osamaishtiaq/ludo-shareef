@@ -23,6 +23,16 @@ class GameSession(state: GameState, private val random: Random = Random.Default)
         return moves.firstOrNull().takeIf { choices.size == 1 }
     }
 
+    /** Moves to offer for [die]. Pieces piled on one square are the same choice, so only the top one is offered. */
+    fun choices(die: Int): List<Move> {
+        val positions = state.positions[state.current]
+        val moves = Engine.legalMoves(state).filter { it.die == die }
+        return moves.filter { move ->
+            positions[move.token] == Track.YARD ||
+                moves.none { it.token > move.token && positions[it.token] == positions[move.token] }
+        }
+    }
+
     fun botMove(): Move = Bot.choose(state)
 
     fun save(): String = GameCodec.encode(state)

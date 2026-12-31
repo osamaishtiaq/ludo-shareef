@@ -1,6 +1,7 @@
 package com.ludoshareef.app
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -19,9 +20,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.ludoshareef.app.ui.*
+import com.ludoshareef.core.Fold
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -49,22 +54,40 @@ class MainActivity : ComponentActivity() {
 
         val now = ui
         if (now == null) {
+            val facePlayers by game.facePlayers.collectAsStateWithLifecycle()
             val vibration by game.vibration.collectAsStateWithLifecycle()
             HomeScreen(
                 canResume, game::resume, game::start,
                 onRules = { showRules = true },
                 vibration = vibration.takeIf { haptics.isAvailable },
                 onVibration = game::setVibration,
+                facePlayers = facePlayers,
+                onFacePlayers = game::setFacePlayers,
             )
         } else {
             BackHandler(onBack = game::leave)
+            FullScreen()
+            val facePlayers by game.facePlayers.collectAsStateWithLifecycle()
             val actions = remember {
                 GameActions(game::onRoll, game::onSelect, game::onPick, game::leave) { showRules = true }
             }
-            GameScreen(now, rememberFold(), actions)
+            GameScreen(now, rememberFold(), facePlayers, actions)
             now.places?.let { ResultDialog(it, game::playAgain, game::leave) }
         }
         if (showRules) RulesDialog { showRules = false }
+    }
+
+    /** While a game is on: hide the system bars, and keep the screen on for players sharing one device. */
+    @Composable
+    private fun FullScreen() = DisposableEffect(Unit) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            bars.show(WindowInsetsCompat.Type.systemBars())
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     /** The fold, when it divides the window in two. A fold lying flat does not count. */
@@ -80,8 +103,8 @@ class MainActivity : ComponentActivity() {
             val horizontal = it.orientation == FoldingFeature.Orientation.HORIZONTAL
             Fold(
                 isHorizontal = horizontal,
-                start = (if (horizontal) it.bounds.top else it.bounds.left) / density,
-                end = (if (horizontal) it.bounds.bottom else it.bounds.right) / density,
+                start = (if (horizontal) it.bounds.top else it.bounds.left) / density.toDouble(),
+                end = (if (horizontal) it.bounds.bottom else it.bounds.right) / density.toDouble(),
             )
         }
     }

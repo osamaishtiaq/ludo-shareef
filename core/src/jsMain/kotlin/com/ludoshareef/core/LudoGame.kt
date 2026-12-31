@@ -8,6 +8,7 @@ package com.ludoshareef.core
  */
 @JsExport
 class LudoGame internal constructor(private val session: GameSession) {
+    private val turns = Seating.turns(session.state.seats)
 
     fun state(): dynamic {
         val s = session.state
@@ -16,6 +17,7 @@ class LudoGame internal constructor(private val session: GameSession) {
             val o = js("({})")
             o.color = seat.color.name.lowercase()
             o.isBot = seat.isBot
+            o.corner = Seating.corner(seat.color, turns)
             o
         }.toTypedArray()
         out.positions = s.positions.map { it.toTypedArray() }.toTypedArray()
@@ -26,29 +28,33 @@ class LudoGame internal constructor(private val session: GameSession) {
         out.bonusRolls = s.bonusRolls
         out.ranking = s.ranking.toTypedArray()
         out.isBotTurn = session.isBotTurn
+        out.turns = turns
         return out
     }
 
-    fun placements(): Array<dynamic> = BoardGeometry.placements(session.state).map { p ->
+    fun placements(): Array<dynamic> = BoardGeometry.placements(session.state, turns).map { p ->
         val o = js("({})")
         o.player = p.player
         o.token = p.token
         o.x = p.x
         o.y = p.y
         o.scale = p.scale
+        o.count = p.count
         o
     }.toTypedArray()
 
     /** Board point for one of [player]'s pieces, in squares. */
     fun point(player: Int, token: Int, position: Int): dynamic {
-        val p = BoardGeometry.point(session.state.seats[player].color, token, position)
+        val p = BoardGeometry.point(session.state.seats[player].color, token, position, turns)
         val o = js("({})")
         o.x = p.x
         o.y = p.y
+        o.scale = BoardGeometry.restScale(position)
         return o
     }
 
     fun legalMoves(): Array<dynamic> = Engine.legalMoves(session.state).map(::moveObject).toTypedArray()
+    fun choices(die: Int): Array<dynamic> = session.choices(die).map(::moveObject).toTypedArray()
     fun forcedMove(): dynamic = session.forcedMove()?.let(::moveObject)
     fun botMove(): dynamic = moveObject(session.botMove())
     fun roll(): Array<dynamic> = session.roll().map(::eventObject).toTypedArray()
@@ -104,3 +110,40 @@ fun newGame(
 /** Null when the save cannot be read. */
 @JsExport
 fun restoreGame(save: String): LudoGame? = GameSession.restore(save)?.let(::LudoGame)
+
+/** Where everything goes on a screen of this size: `board`, `menu` and `stations` (by corner) as x, y, width, height. */
+@JsExport
+fun arrange(width: Double, height: Double): dynamic {
+    val a = TableLayout.arrange(width, height)
+    val out = js("({})")
+    out.board = areaObject(a.board)
+    out.menu = areaObject(a.menu)
+    out.stations = a.stations.map(::areaObject).toTypedArray()
+    return out
+}
+
+@JsExport
+fun stationLayout(width: Double, height: Double, dice: Int): dynamic {
+    val layout = TableLayout.station(width, height, dice)
+    val out = js("({})")
+    out.shape = layout.shape.name.lowercase()
+    out.die = layout.die
+    return out
+}
+
+@JsExport
+fun facing(corner: Int): Int = Seating.facing(corner)
+
+/** Index of the point nearest a tap, or -1. */
+@JsExport
+fun nearest(x: Double, y: Double, xs: Array<Double>, ys: Array<Double>): Int =
+    BoardGeometry.nearest(x, y, xs.indices.map { BoardPoint(xs[it], ys[it]) }) ?: -1
+
+private fun areaObject(area: Area): dynamic {
+    val o = js("({})")
+    o.x = area.x
+    o.y = area.y
+    o.width = area.width
+    o.height = area.height
+    return o
+}

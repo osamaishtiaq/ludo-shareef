@@ -1,0 +1,113 @@
+package com.ludoshareef.core
+
+data class Area(val x: Double, val y: Double, val width: Double, val height: Double) {
+    val right: Double get() = x + width
+    val bottom: Double get() = y + height
+}
+
+/** A fold that divides the screen, measured from the top left of the usable area. */
+data class Fold(val isHorizontal: Boolean, val start: Double, val end: Double)
+
+/** [stations] are in corner order, see [Seating]. [isSplit] means a fold separates the board from the stations. */
+data class Arrangement(val board: Area, val stations: List<Area>, val menu: Area, val isSplit: Boolean)
+
+/** How a station arranges its parts, in the direction its player reads it. */
+enum class StationShape { BLOCK, ROW, COLUMN }
+
+data class StationLayout(val shape: StationShape, val die: Double)
+
+/**
+ * Sizes the game screen, in dp or CSS pixels. The board gets nearly the whole short side; the stations share the
+ * strips left over on the long side, each next to its own yard.
+ */
+object TableLayout {
+    const val MENU = 44.0
+
+    /** Room for a player's piece and score inside a station. */
+    const val IDENTITY = 52.0
+    private const val EDGE = 4.0
+    private const val STRIP = 72.0
+    private const val MOST_DICE = 3
+    private const val BIGGEST_DIE = 84.0
+
+    fun arrange(width: Double, height: Double, fold: Fold? = null): Arrangement =
+        fold?.let { split(width, height, it) } ?: around(width, height)
+
+    private fun around(width: Double, height: Double): Arrangement {
+        val short = minOf(width, height)
+        val long = maxOf(width, height)
+        val size = maxOf(minOf(short - 2 * EDGE, long - 2 * STRIP), 160.0)
+        val board = Area((width - size) / 2, (height - size) / 2, size, size)
+        val depth = minOf((long - size) / 2 - EDGE, maxOf(200.0, size * 0.32))
+        val length = short / 2 - MENU / 2 - EDGE // the menu sits between the two stations of a strip
+        return if (width > height) {
+            val left = board.x - EDGE - depth
+            val right = board.right + EDGE
+            val low = height - length
+            Arrangement(
+                board,
+                listOf(
+                    Area(left, 0.0, depth, length), Area(right, 0.0, depth, length),
+                    Area(right, low, depth, length), Area(left, low, depth, length),
+                ),
+                Area(EDGE, (height - MENU) / 2, MENU, MENU),
+                isSplit = false,
+            )
+        } else {
+            val top = board.y - EDGE - depth
+            val low = board.bottom + EDGE
+            val right = width - length
+            Arrangement(
+                board,
+                listOf(
+                    Area(0.0, top, length, depth), Area(right, top, length, depth),
+                    Area(right, low, length, depth), Area(0.0, low, length, depth),
+                ),
+                Area((width - MENU) / 2, EDGE, MENU, MENU),
+                isSplit = false,
+            )
+        }
+    }
+
+    /** Board on one side of the fold, everything else on the other. Null when a side would be too small. */
+    private fun split(width: Double, height: Double, fold: Fold): Arrangement? {
+        val first = if (fold.isHorizontal) Area(0.0, 0.0, width, fold.start) else Area(0.0, 0.0, fold.start, height)
+        val second =
+            if (fold.isHorizontal) Area(0.0, fold.end, width, height - fold.end)
+            else Area(fold.end, 0.0, width - fold.end, height)
+        if (minOf(first.width, first.height) < 200 || minOf(second.width, second.height) < 220) return null
+        val size = minOf(first.width, first.height) - 2 * EDGE
+        val top = second.y + MENU + 2 * EDGE
+        val w = second.width / 2
+        val h = (second.bottom - top) / 2
+        return Arrangement(
+            Area((first.width - size) / 2, (first.height - size) / 2, size, size),
+            listOf(
+                Area(second.x, top, w, h), Area(second.x + w, top, w, h),
+                Area(second.x + w, top + h, w, h), Area(second.x, top + h, w, h),
+            ),
+            Area(second.right - EDGE - MENU, second.y + EDGE, MENU, MENU),
+            isSplit = true,
+        )
+    }
+
+    /**
+     * Fits [dice] dice into a station of this size, as its player sees it. The shape is chosen for a full bank,
+     * so it does not change while dice come and go.
+     */
+    fun station(width: Double, height: Double, dice: Int): StationLayout {
+        val shape = StationShape.entries.maxBy { dieSize(it, width, height, MOST_DICE) }
+        return StationLayout(shape, dieSize(shape, width, height, dice.coerceIn(1, MOST_DICE)).coerceIn(24.0, BIGGEST_DIE))
+    }
+
+    private fun dieSize(shape: StationShape, width: Double, height: Double, dice: Int): Double {
+        val w = width - EDGE
+        val h = height - EDGE
+        val gaps = EDGE * (dice - 1)
+        return when (shape) {
+            StationShape.BLOCK -> minOf((w - gaps) / dice, h - IDENTITY - EDGE)
+            StationShape.ROW -> minOf((w - IDENTITY - EDGE - gaps) / dice, h)
+            StationShape.COLUMN -> minOf(w, (h - IDENTITY - EDGE - gaps) / dice)
+        }
+    }
+}

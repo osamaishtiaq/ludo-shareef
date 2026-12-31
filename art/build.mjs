@@ -58,20 +58,10 @@ const petal = {
   slim: (r) => `M0 0C${n(-r * 0.36)} ${n(-r * 0.4)} ${n(-r * 0.24)} ${n(-r * 0.9)} 0 ${n(-r)}C${n(r * 0.24)} ${n(-r * 0.9)} ${n(r * 0.36)} ${n(-r * 0.4)} 0 0Z`,
 };
 
-/** Each player has their own flower, so pieces differ by shape as well as colour. */
-const FLOWER = {
-  red: { petals: 5, shape: 'round' },
-  green: { petals: 4, shape: 'leaf' },
-  yellow: { petals: 8, shape: 'slim' },
-  blue: { petals: 6, shape: 'round' },
-};
-
-function flower(player, r, outer, inner, heart) {
-  const { petals, shape } = FLOWER[player];
-  const width = shape === 'round' && petals === 6 ? 0.86 : 1;
+function flower(r, outer, inner, heart) {
   return [
-    ...ring(petals, [path(petal[shape](r), { fill: outer })]),
-    ...ring(petals, [path(petal[shape](r * 0.62 * width), { fill: inner })]),
+    ...ring(5, [path(petal.round(r), { fill: outer })]),
+    ...ring(5, [path(petal.round(r * 0.62), { fill: inner })]),
     circle(0, 0, r * 0.2, { fill: heart }),
   ];
 }
@@ -85,16 +75,6 @@ const star8 = (r) =>
     }),
     {},
   ).d;
-const star5 = (r) =>
-  poly(
-    Array.from({ length: 10 }, (_, i) => {
-      const a = (Math.PI / 5) * i - Math.PI / 2;
-      const d = i % 2 ? r * 0.42 : r;
-      return [Math.cos(a) * d, Math.sin(a) * d];
-    }),
-    {},
-  ).d;
-
 /** A round medallion with a scalloped edge. */
 function scallop(r, bumps) {
   const points = Array.from({ length: bumps }, (_, i) => {
@@ -113,28 +93,20 @@ function scallop(r, bumps) {
 // 1 board square = 40 art px, origin at the corner of the playing area, as in BoardGeometry.kt.
 
 const Q = 40;
-const FRAME = 24;
+const FRAME = 12;
 
 function board() {
   const out = [];
   const size = 15 * Q;
 
-  // Painted frame with mirror-work dots.
-  out.push(rect(-FRAME, -FRAME, size + 2 * FRAME, size + 2 * FRAME, 22, { fill: C.ink }));
-  out.push(rect(-FRAME + 4, -FRAME + 4, size + 2 * FRAME - 8, size + 2 * FRAME - 8, 18, { fill: C.magenta }));
+  // A thin painted frame: every bit of width it takes is lost to the squares.
+  out.push(rect(-FRAME, -FRAME, size + 2 * FRAME, size + 2 * FRAME, 12, { fill: C.ink }));
+  out.push(rect(-FRAME + 2, -FRAME + 2, size + 2 * FRAME - 4, size + 2 * FRAME - 4, 10, { fill: C.magenta }));
   for (const [angle, x, y] of [[0, 0, 0], [90, size, 0], [180, size, size], [270, 0, size]]) {
-    const side = [];
-    for (let i = 0; i < 20; i++) {
-      const cx = 15 + i * 30;
-      side.push(path(`M${cx - 15} -3a15 13 0 0 1 30 0Z`, { fill: i % 2 ? C.marigold : C.cream }));
-      side.push(circle(cx, -8, 3.2, { fill: i % 2 ? C.redDeep : C.blue }));
-    }
-    out.push(at(x, y, side, 1, angle));
+    out.push(at(x, y, Array.from({ length: 15 }, (_, i) =>
+      circle(20 + i * Q, -6, 2.8, { fill: i % 2 ? C.cream : C.marigold })), 1, angle));
   }
-  for (const [x, y] of [[-10, -10], [size + 10, -10], [size + 10, size + 10], [-10, size + 10]]) {
-    out.push(at(x, y, [circle(0, 0, 8, { fill: C.ink }), circle(0, 0, 6, { fill: C.marigold }), circle(0, 0, 2.6, { fill: C.cream })]));
-  }
-  out.push(rect(-3, -3, size + 6, size + 6, 0, { fill: C.ink }));
+  out.push(rect(-2.5, -2.5, size + 5, size + 5, 0, { fill: C.ink }));
   out.push(rect(0, 0, size, size, 0, { fill: C.cream }));
 
   // Yards.
@@ -154,15 +126,14 @@ function board() {
       return [cx, cy];
     };
     for (let x = 1; x <= 5; x++) {
-      const [cx, cy] = square(x, 7, C[p]);
-      out.push(at(cx, cy, [path('M-6 0L0 -6L6 0L0 6Z', { fill: C.cream, alpha: 0.55 })]));
+      square(x, 7, C[p]);
     }
     const [gx, gy] = turn(0, 7); // the gate: an arrow into the column
     out.push(at(gx, gy, [path('M-11 -5H1V-11L13 0L1 11V5H-11Z', { fill: C[p] })], 1, 90 * i));
     const [sx, sy] = square(1, 6, C[p]);
-    out.push(at(sx, sy, [path(star8(16), { fill: C.cream }), path(star8(10), { fill: C[`${p}Deep`] })]));
+    out.push(at(sx, sy, [path(star8(15), { fill: C.cream })]));
     const [tx, ty] = square(6, 2, C.sand);
-    out.push(at(tx, ty, [path(star8(16), { fill: C[`${p}Deep`] }), path(star8(10), { fill: C.cream })]));
+    out.push(at(tx, ty, [path(star8(15), { fill: C[p], stroke: C.ink, width: 1.6, join: 'round' })]));
   });
 
   // Track lines, drawn over the fills so every square has the same edge.
@@ -181,12 +152,8 @@ function board() {
       poly([[-h, -h], [0, 0], [-h, h]], { fill: C[p], stroke: C.ink, width: 2.4, join: 'round' }),
     ], 1, 90 * i));
   });
-  out.push(at(mid, mid, [
-    path(scallop(15, 12), { fill: C.ink }),
-    circle(0, 0, 14, { fill: C.cream }),
-    path('M3.5 -8.6A9.4 9.4 0 1 0 3.5 8.6A7.6 7.6 0 1 1 3.5 -8.6Z', { fill: C.greenDeep }),
-    at(4.5, 0, [path(star5(4.2), { fill: C.greenDeep })], 1, -18),
-  ]));
+  // The board is turned to suit the players, so the middle looks the same from every side.
+  out.push(at(mid, mid, [path(star8(17), { fill: C.cream, stroke: C.ink, width: 2.4, join: 'round' })]));
   return out;
 }
 
@@ -205,32 +172,36 @@ function yard(p) {
   out.push(path(scallop(89, 24), { fill: C.marigold }));
   out.push(circle(0, 0, 88, { fill: deep }));
   out.push(circle(0, 0, 83, { fill: C.cream }));
-  // Between the spots, so nothing sits behind a piece.
-  out.push(...ring(4, [at(0, -58, [path(petal.leaf(20), { fill: C[p] }), circle(0, 4, 4, { fill: C.marigold })])]));
-  out.push(at(0, 0, flower(p, 20, C[p], C.marigold, C.ink)));
-  for (const [x, y] of [[-40, -40], [40, -40], [40, 40], [-40, 40]]) {
-    out.push(circle(x, y, 20, { fill: C.ink }));
-    out.push(circle(x, y, 18, { fill: C[p] }));
-    out.push(circle(x, y, 13, { fill: deep }));
+  // Pieces wait here. Kept plain so that they stand out.
+  for (const [x, y] of [[-38, -38], [38, -38], [38, 38], [-38, 38]]) {
+    out.push(circle(x, y, 27, { fill: C[p] }));
+    out.push(circle(x, y, 22.5, { fill: C.sand }));
   }
   return out;
 }
 
 // ---------------------------------------------------------------- pieces and dice
 
-/** A goti: a painted wooden disc seen from slightly above. */
+/** One plain symbol per colour, readable at the size of a fingernail. */
+const SYMBOL = {
+  red: (ink) => [...ring(5, [path(petal.round(13.5), { fill: ink })]), circle(0, 0, 3.6, { fill: C.red })],
+  green: (ink) => [path('M0 -14L5 -5L14 0L5 5L0 14L-5 5L-14 0L-5 -5Z', { fill: ink, stroke: ink, width: 2, join: 'round' })],
+  yellow: (ink) => [path('M0 -11.5L11 8H-11Z', { fill: ink, stroke: ink, width: 4, join: 'round' })],
+  blue: (ink) => [path('M5 -12.5A13 13 0 1 0 5 12.5A10.5 10.5 0 1 1 5 -12.5Z', { fill: ink, stroke: ink, width: 1.5, join: 'round' })],
+};
+
+/** A goti: a painted wooden disc seen from slightly above, so that a pile shows its layers. */
 function piece(p) {
-  const deep = C[`${p}Deep`];
   return [
-    circle(24, 26.5, 20.5, { fill: C.ink }),
-    circle(24, 25, 19, { fill: deep }),
-    circle(24, 22, 20.5, { fill: C.ink }),
-    circle(24, 22, 18.6, { fill: C[p] }),
-    circle(24, 22, 15.2, { fill: C.cream }),
-    at(24, 22, flower(p, 14.2, C[p], deep, C.marigold)),
+    circle(24, 27.3, 20.5, { fill: C.ink }),
+    circle(24, 27, 18.2, { fill: C[`${p}Deep`] }),
+    circle(24, 21, 20, { fill: C.ink }),
+    circle(24, 21, 18, { fill: C[p] }),
+    at(24, 21, SYMBOL[p](p === 'yellow' ? C.ink : C.cream)),
   ];
 }
 
+/** Every number is shown as dots. The flower means only one thing: this die has not been rolled yet. */
 function die(value) {
   const spots = {
     1: [[0, 0]],
@@ -246,7 +217,8 @@ function die(value) {
     rect(10, 8, 76, 76, 16, { fill: value === 6 ? C.marigold : C.cream }),
     rect(14.5, 12.5, 67, 67, 12, { stroke: value === 6 ? C.cream : C.sand, width: 2.5 }),
   ];
-  if (value === 1) return [...body, at(48, 46, flower('red', 23, C.magenta, C.marigold, C.ink))];
+  if (value === 'ready') return [...body, at(48, 46, flower(27, C.magenta, C.marigold, C.ink))];
+  if (value === 1) return [...body, circle(48, 46, 14, { fill: C.red, stroke: C.ink, width: 3 })];
   return [...body, ...spots.map(([x, y]) => circle(48 + x * 19, 46 + y * 19, 8, { fill: C.ink }))];
 }
 
@@ -311,7 +283,7 @@ function lettering() {
     at(90, 140, [...write(small, C.ink, 13), ...write(small, C.cream, 5.5)]),
     ...[[48, 155], [352, 155]].map(([x, y]) => at(x, y, [
       ...ring(5, [path(petal.round(19), { fill: C.ink })]),
-      ...flower('red', 16, C.magenta, C.marigold, C.ink),
+      ...flower(16, C.magenta, C.marigold, C.ink),
     ])),
   ];
 }
@@ -343,10 +315,11 @@ const iconArt = [
 const ASSETS = {
   board: { box: [-FRAME, -FRAME, 15 * Q + 2 * FRAME, 15 * Q + 2 * FRAME], art: board() },
   ...Object.fromEntries(PLAYERS.map((p) => [`piece_${p}`, { box: [0, 0, 48, 48], art: piece(p) }])),
-  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((v) => [`die_${v}`, { box: [0, 0, 96, 96], art: die(v) }])),
+  ...Object.fromEntries(['ready', 1, 2, 3, 4, 5, 6].map((v) => [`die_${v}`, { box: [0, 0, 96, 96], art: die(v) }])),
   peacock: { box: [-14, 14, 348, 214], art: peacock() },
   lettering: { box: [0, 0, 400, 186], art: lettering() },
   trim: { box: [0, 0, 60, 22], art: trim() },
+  menu: { box: [0, 0, 24, 24], art: [path('M5 7H19M5 12H19M5 17H19', { stroke: C.cream, width: 2.6, cap: 'round' })] },
   gate_locked: { box: [0, 0, 24, 24], art: gate(false) },
   gate_open: { box: [0, 0, 24, 24], art: gate(true) },
   icon: { box: [0, 0, 108, 108], art: [rect(0, 0, 108, 108, 24, { fill: C.night }), at(54, 54, iconArt, 1.35)], only: 'web' },

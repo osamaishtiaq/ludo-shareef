@@ -21,5 +21,13 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(VIBRATION, true)
         set(on) = prefs.edit { putBoolean(VIBRATION, on) }
 
-    private companion object { const val VIBRATION = "vibration" }
+    /** With two or more people, turn each player's dice towards their side of the table. */
+    var facePlayers: Boolean
+        get() = prefs.getBoolean(FACE_PLAYERS, true)
+        set(on) = prefs.edit { putBoolean(FACE_PLAYERS, on) }
+
+    private companion object {
+        const val VIBRATION = "vibration"
+        const val FACE_PLAYERS = "facePlayers"
+    }
 }

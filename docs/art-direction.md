@@ -5,8 +5,12 @@ symmetrical flowers, and mirror-work dots. The board is the painted panel. Every
 the board and pieces are the loudest things on screen.
 
 - **Flat enamel, not gloss.** Layered flat shapes with a dark keyline. No blur, no photo textures.
-- **Ornament sits where nothing is read.** Yards, borders and the centre are decorated. Track squares stay plain.
-- **Each colour has its own flower** (petal count and shape), so pieces differ by shape as well as colour.
+- **Ornament sits where nothing is read.** Yard corners and the thin frame are decorated. Squares, and
+  the places where pieces wait, stay plain.
+- **One plain symbol per colour**: red flower, green star, yellow triangle, blue crescent. Pieces are about 25 dp
+  wide on a phone, so a piece gets one symbol, one colour and a dark outline, and nothing else.
+- **Dice show dots.** The flower face means "not rolled yet" and is never used for a number.
+- **The board looks right from every side.** It is turned to suit the players, so nothing on it has a top.
 - **Lettering** in the logo is drawn as strokes. UI text uses the system font, so nothing is downloaded.
   The Urdu name لُڈو شریف is live text.
 

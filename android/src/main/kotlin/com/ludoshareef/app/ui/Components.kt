@@ -52,7 +52,9 @@ val PlayerColor.piece: Int
         PlayerColor.BLUE -> R.drawable.piece_blue
     }
 
-fun dieArt(value: Int): Int = when (value) {
+/** [value] is null for a die that has not been rolled yet. */
+fun dieArt(value: Int?): Int = when (value) {
+    null -> R.drawable.die_ready
     1 -> R.drawable.die_1
     2 -> R.drawable.die_2
     3 -> R.drawable.die_3
