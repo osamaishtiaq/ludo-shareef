@@ -1,0 +1,14 @@
+package com.ludoshareef.app
+
+import android.content.Context
+import androidx.core.content.edit
+
+/** Keeps the unfinished game, if there is one. */
+class SaveStore(context: Context) {
+    private val prefs = context.getSharedPreferences("game", Context.MODE_PRIVATE)
+
+    fun read(): String? = prefs.getString(KEY, null)
+    fun write(save: String?) = prefs.edit { if (save == null) remove(KEY) else putString(KEY, save) }
+
+    private companion object { const val KEY = "save" }
+}
