@@ -12,3 +12,14 @@ class SaveStore(context: Context) {
 
     private companion object { const val KEY = "save" }
 }
+
+/** Choices that outlive a game. */
+class SettingsStore(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    var vibration: Boolean
+        get() = prefs.getBoolean(VIBRATION, true)
+        set(on) = prefs.edit { putBoolean(VIBRATION, on) }
+
+    private companion object { const val VIBRATION = "vibration" }
+}

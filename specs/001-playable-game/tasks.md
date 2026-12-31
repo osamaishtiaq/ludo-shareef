@@ -17,4 +17,4 @@
 
 ## Ideas for the next specs
 
-Sound and haptics · team play · Urdu interface · stronger computer players · installable offline web app
+Sound · team play · Urdu interface · stronger computer players · installable offline web app

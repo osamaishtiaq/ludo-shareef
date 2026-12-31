@@ -15,19 +15,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.ludoshareef.app.ui.*
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val game: GameViewModel by viewModels()
+    private val haptics by lazy { HapticPlayer(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.dark(Palette.Night.toArgb())
         enableEdgeToEdge(bars, bars)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { game.haptics.collect(haptics::play) }
+        }
         setContent {
             LudoTheme { Box(Modifier.fillMaxSize().background(Palette.Night)) { App() } }
         }
@@ -41,7 +49,13 @@ class MainActivity : ComponentActivity() {
 
         val now = ui
         if (now == null) {
-            HomeScreen(canResume, game::resume, game::start) { showRules = true }
+            val vibration by game.vibration.collectAsStateWithLifecycle()
+            HomeScreen(
+                canResume, game::resume, game::start,
+                onRules = { showRules = true },
+                vibration = vibration.takeIf { haptics.isAvailable },
+                onVibration = game::setVibration,
+            )
         } else {
             BackHandler(onBack = game::leave)
             val actions = remember {

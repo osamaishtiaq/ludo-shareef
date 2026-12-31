@@ -7,8 +7,11 @@ import com.ludoshareef.core.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -63,6 +66,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val _canResume = MutableStateFlow(savedSession() != null)
     val canResume: StateFlow<Boolean> = _canResume.asStateFlow()
 
+    private val settings = SettingsStore(app)
+    private val _vibration = MutableStateFlow(settings.vibration)
+    val vibration: StateFlow<Boolean> = _vibration.asStateFlow()
+
+    private val _haptics = MutableSharedFlow<Haptic>(extraBufferCapacity = 4)
+
+    /** Vibrations to play now. Nothing is kept for later, so none are felt after coming back to the app. */
+    val haptics: SharedFlow<Haptic> = _haptics.asSharedFlow()
+
     private lateinit var session: GameSession
     private lateinit var names: List<String>
     private lateinit var texts: Texts
@@ -82,6 +94,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         loop?.cancel()
         _ui.value = null
         _canResume.value = savedSession() != null
+    }
+
+    fun setVibration(on: Boolean) {
+        settings.vibration = on
+        _vibration.value = on
+        if (on) _haptics.tryEmit(Haptic.SIX) // so the player feels what they turned on
     }
 
     fun onRoll() { roll?.complete(Unit) }
@@ -179,9 +197,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     // ---- playing back events
 
     private suspend fun play(event: Event) {
+        if (event !is Event.Rolled) feel(event) // a roll is felt when the die lands
         when (event) {
             is Event.Rolled -> {
-                rollTo(event.value)
+                rollTo(event)
                 edit { copy(bank = bank + event.value) }
             }
             is Event.TurnBurned -> edit { copy(bank = emptyList()) }
@@ -214,13 +233,20 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun rollTo(value: Int) {
+    private fun feel(event: Event) {
+        if (!_vibration.value) return
+        hapticFor(event) { !session.state.seats[it].isBot }?.let(_haptics::tryEmit)
+    }
+
+    private suspend fun rollTo(event: Event.Rolled) {
+        val value = event.value
         edit { copy(rolling = true) }
         repeat(7) { i ->
             edit { copy(dieFace = 1 + (value + i * 2 + 1) % 6) }
             delay(60)
         }
         edit { copy(rolling = false, dieFace = value) }
+        feel(event)
         delay(300)
     }
 

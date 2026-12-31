@@ -38,8 +38,16 @@ import com.ludoshareef.core.Seat
 
 private val SEATS = mapOf(2 to listOf(RED, YELLOW), 3 to listOf(RED, GREEN, YELLOW), 4 to PlayerColor.entries.toList())
 
+/** [vibration] is null on devices that cannot vibrate, which hides the switch. */
 @Composable
-fun HomeScreen(canResume: Boolean, onResume: () -> Unit, onStart: (List<Seat>, Rules) -> Unit, onRules: () -> Unit) {
+fun HomeScreen(
+    canResume: Boolean,
+    onResume: () -> Unit,
+    onStart: (List<Seat>, Rules) -> Unit,
+    onRules: () -> Unit,
+    vibration: Boolean?,
+    onVibration: (Boolean) -> Unit,
+) {
     var count by rememberSaveable { mutableIntStateOf(2) }
     var bots by rememberSaveable { mutableStateOf(listOf(false, true, true, true)) }
     var captureBonus by rememberSaveable { mutableStateOf(true) }
@@ -66,6 +74,7 @@ fun HomeScreen(canResume: Boolean, onResume: () -> Unit, onStart: (List<Seat>, R
                 onStart(SEATS.getValue(count).map { Seat(it, bots[it.ordinal]) }, Rules(captureBonus, homeBonus))
             }, Modifier.fillMaxWidth())
             QuietButton("How to play", onRules, Modifier.fillMaxWidth())
+            if (vibration != null) Option("Vibration", vibration, onVibration)
         }
     }
 
