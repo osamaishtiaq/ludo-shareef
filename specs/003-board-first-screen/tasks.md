@@ -8,4 +8,5 @@
 ## Not verified yet
 
 - Several people playing around one real device.
-- Half-folded postures on a device with a hinge. The arithmetic is tested; nobody has seen it.
+
+Half-folded postures were removed later, see `docs/decisions/0003-no-half-folded-layout.md`.

@@ -40,8 +40,6 @@ gate, only reached on an extra lap), `52..56` home column, `57` home.
   their own yard, in the strips left over on the long side. No text sits on the game screen.
 - **`Seating`** turns the board so the first person is at the bottom right. With two or more people, each station
   turns to face that player's side of the table, unless the players switch that off.
-- **Folds.** Android passes in a half-open or separating hinge. The board then stays on one side of it, with all
-  stations upright on the other.
 - **Tapping.** `BoardGeometry.nearest` picks the playable piece, or landing spot, closest to a tap.
 
 ### Size matrix to look at after a UI change
@@ -51,6 +49,6 @@ gate, only reached on an extra lap), `52..56` home column, `57` home.
 | Phone portrait | 412 × 915 |
 | Small phone | 360 × 640 |
 | Phone landscape | 915 × 412 |
-| Foldable, inner screen | 841 × 701 |
+| Foldable, fully open | 841 × 701 |
 | Tablet portrait / landscape | 800 × 1280 / 1280 × 800 |
 | Desktop web | 1440 × 900 |

@@ -21,10 +21,6 @@ class TableLayoutTest {
 
     @Test fun nothing_overlaps_or_leaves_the_screen() {
         for ((w, h) in sizes) check("$w x $h", w, h, TableLayout.arrange(w, h))
-        val table = TableLayout.arrange(701.0, 841.0, Fold(true, 410.0, 431.0))
-        val book = TableLayout.arrange(841.0, 701.0, Fold(false, 410.0, 431.0))
-        check("tabletop", 701.0, 841.0, table)
-        check("book", 841.0, 701.0, book)
     }
 
     @Test fun the_board_fills_the_short_side() {
@@ -78,13 +74,5 @@ class TableLayoutTest {
         assertEquals(1.8, TableLayout.station(tablet.width, tablet.height, 1).identity)
         // The same all through a turn.
         assertEquals(1, (1..7).map { TableLayout.station(phone.width, phone.height, it).identity }.toSet().size)
-    }
-
-    @Test fun a_fold_keeps_the_board_on_one_side() {
-        val table = TableLayout.arrange(701.0, 841.0, Fold(true, 410.0, 431.0))
-        assertTrue(table.isSplit && table.board.bottom <= 410 && table.stations.all { it.y >= 431 })
-        val book = TableLayout.arrange(841.0, 701.0, Fold(false, 410.0, 431.0))
-        assertTrue(book.isSplit && book.board.right <= 410 && book.stations.all { it.x >= 431 })
-        assertFalse(TableLayout.arrange(400.0, 420.0, Fold(true, 250.0, 250.0)).isSplit)
     }
 }

@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -48,22 +47,14 @@ class GameActions(
     val rules: () -> Unit,
 )
 
-/** [fold] is in dp from the top left of the window. [facePlayers] only matters with two or more people. */
+/** [facePlayers] only matters with two or more people. */
 @Composable
-fun GameScreen(ui: GameUi, fold: Fold?, facePlayers: Boolean, actions: GameActions) {
-    val insets = WindowInsets.safeDrawing.asPaddingValues()
-    val left = insets.calculateLeftPadding(LocalLayoutDirection.current).value
-    val top = insets.calculateTopPadding().value
+fun GameScreen(ui: GameUi, facePlayers: Boolean, actions: GameActions) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
 
-    BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
-        val shift = if (fold?.isHorizontal == true) top else left
-        val table = TableLayout.arrange(
-            maxWidth.value.toDouble(), maxHeight.value.toDouble(),
-            fold?.let { it.copy(start = it.start - shift, end = it.end - shift) },
-        )
-        // A half-folded device stands up, so everyone reads it the same way.
-        val turnToFace = facePlayers && !table.isSplit && ui.players.count { !it.isBot } > 1
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val table = TableLayout.arrange(maxWidth.value.toDouble(), maxHeight.value.toDouble())
+        val turnToFace = facePlayers && ui.players.count { !it.isBot } > 1
         fun angle(player: PlayerUi) = if (turnToFace) Seating.facing(player.corner) else 0
 
         Box(Modifier.place(table.board)) {
