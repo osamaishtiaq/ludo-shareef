@@ -314,10 +314,10 @@ function trim() {
  * its player has a kill, then an arrow. The picture is 1.3 squares wide, so the barrier reaches past the square.
  */
 function barrier() {
-  // Black and yellow like a road barrier, so it belongs to no player. The pale edge keeps it clear of yellow squares.
+  // Black and white, so it cannot be taken for any player's colour. The pale edge sets it off from every square.
   const arm = [rect(-26, -11, 52, 22, 6, { fill: C.cream }), rect(-24, -9, 48, 18, 4, { fill: C.ink })];
   for (const x of [-17, -3, 11]) {
-    arm.push(poly([[x, -6.5], [x + 8, -6.5], [x + 5, 6.5], [x - 3, 6.5]], { fill: C.marigold }));
+    arm.push(poly([[x, -6.5], [x + 8, -6.5], [x + 5, 6.5], [x - 3, 6.5]], { fill: C.cream }));
   }
   return [at(26, 26, arm, 1, 90)];
 }
